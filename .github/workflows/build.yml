@@ -17,18 +17,6 @@ jobs:
       - run: swift test --package-path Packages/AssistantChat
       # 확인용 실행 방법(App/Rehearsal.swift)은 Debug 빌드에만 있다.
       - run: xcodebuild -project OrbWallpaper.xcodeproj -scheme OrbWallpaper -configuration Debug -derivedDataPath build -quiet build
-      - name: Installer
-        run: |
-          xcodebuild -project OrbWallpaper.xcodeproj -scheme OrbWallpaper -configuration Release -destination generic/platform=macOS -derivedDataPath build -quiet build
-          mkdir dmg && cp -R build/Build/Products/Release/OrbWallpaper.app dmg/Orb.app && ln -s /Applications dmg/Applications
-          codesign --verify --deep --strict dmg/Orb.app && lipo -archs dmg/Orb.app/Contents/MacOS/OrbWallpaper
-          hdiutil create -volname Orb -srcfolder dmg -format UDZO -quiet Orb.dmg
-          hdiutil verify -quiet Orb.dmg
-      - uses: actions/upload-artifact@v4
-        with:
-          name: installer
-          path: Orb.dmg
-          retention-days: 7
       - name: Screenshots
         run: |
           mkdir shots
@@ -82,9 +70,34 @@ jobs:
           curl -s "http://127.0.0.1:$port/auth/callback?error=access_denied&state=$state" | grep -o '로그인[^<]*'
           sleep 1; screencapture -x shots/b2-declined.png; kill $app_pid
           shot badkey 7 -OrbRehearse badkey
+      - name: Crash report
+        if: failure()
+        run: |
+          sleep 5
+          python3 - <<'PY'
+          import glob, json, os
+          for path in glob.glob(os.path.expanduser("~/Library/Logs/DiagnosticReports/OrbWallpaper*.ips")):
+              report = json.loads(open(path).read().split("\n", 1)[1])
+              print("CRASH", report.get("exception"), report.get("asi"))
+              images = report["usedImages"]
+              for frame in report["threads"][report["faultingThread"]]["frames"][:25]:
+                  print("CRASH", images[frame["imageIndex"]].get("name"), frame.get("symbol"), frame.get("sourceFile"), frame.get("sourceLine"))
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: shots
           path: shots
+          retention-days: 7
+      - name: Installer
+        run: |
+          xcodebuild -project OrbWallpaper.xcodeproj -scheme OrbWallpaper -configuration Release -destination generic/platform=macOS -derivedDataPath build -quiet build
+          mkdir dmg && cp -R build/Build/Products/Release/OrbWallpaper.app dmg/Orb.app && ln -s /Applications dmg/Applications
+          codesign --verify --deep --strict dmg/Orb.app && lipo -archs dmg/Orb.app/Contents/MacOS/OrbWallpaper
+          hdiutil create -volname Orb -srcfolder dmg -format UDZO -quiet Orb.dmg
+          hdiutil verify -quiet Orb.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: Orb.dmg
           retention-days: 7
