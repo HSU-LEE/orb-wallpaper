@@ -1,0 +1,33 @@
+name: build
+on:
+  push:
+    paths-ignore: ["**.md"]
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path Packages/OrbCore
+      - run: xcodebuild -project OrbWallpaper.xcodeproj -scheme OrbWallpaper -configuration Release -derivedDataPath build -quiet build
+      - name: Screenshot every state
+        run: |
+          mkdir shots
+          for state in idle listening thinking working speaking needsApproval error; do
+            build/Build/Products/Release/OrbWallpaper.app/Contents/MacOS/OrbWallpaper -OrbState $state 2>"shots/$state.log" &
+            sleep 6
+            kill -0 $! || { cat "shots/$state.log"; exit 1; }
+            screencapture -x "shots/$state.png"
+            kill $!
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots
+          retention-days: 7
