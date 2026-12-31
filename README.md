@@ -40,6 +40,12 @@ Apple에 등록된 서명이 없어 macOS가 처음에 막는다. 시스템 설�
 
 ## 코드에서 실행
 
+처음 한 번 목소리 부품을 받는다.
+
+```bash
+scripts/get-onnxruntime.sh
+```
+
 Xcode 16 이상으로 `OrbWallpaper.xcodeproj`를 열고 ⌘R을 누른다. 다시 빌드하면 macOS가 키체인 접근이나 마이크 권한을
 또 물을 수 있다. 정식 서명이 없는 앱은 빌드할 때마다 다른 앱으로 보이기 때문이다.
 

@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: swift test --package-path Packages/OrbCore
       - run: swift test --package-path Packages/AssistantChat
+      - run: scripts/get-onnxruntime.sh
       - run: swift test --package-path Packages/NaturalVoice
       - uses: actions/cache@v4 # 목소리 모델 400MB를 매번 받지 않는다
         with:
