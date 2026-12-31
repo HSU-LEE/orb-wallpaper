@@ -27,11 +27,11 @@ final class Assistant {
     @ObservationIgnored private var stoppedTalkingAt: Date?
 
     init(
-        preferences: Preferences, listener: any Hearing = Listener(),
+        preferences: Preferences, listener: (any Hearing)? = nil,
         makeTransport: @escaping (String) -> any ChatTransport = AnthropicTransport.init
     ) {
         self.preferences = preferences
-        self.listener = listener
+        self.listener = listener ?? Listener()
         self.makeTransport = makeTransport
         speaker.onFinish = { [weak self] in
             // 읽을 것은 다 읽었지만 답이 더 오는 중일 수 있다.
