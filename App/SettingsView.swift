@@ -1,4 +1,4 @@
-import ClaudeChat
+import AssistantChat
 import SwiftUI
 
 struct SettingsView: View {

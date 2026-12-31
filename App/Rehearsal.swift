@@ -1,6 +1,6 @@
 #if DEBUG
 import AppKit
-import ClaudeChat
+import AssistantChat
 import OrbCore
 
 /// 자동 화면 확인용 실행 방법. 배포용 빌드에는 들어가지 않는다.

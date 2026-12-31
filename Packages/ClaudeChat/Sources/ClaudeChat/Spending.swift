@@ -7,6 +7,9 @@ public enum ClaudeModel: String, CaseIterable, Sendable {
 
 /// 토큰 100만 개당 달러. 2026년 12월 기준이며 가격이 바뀌면 여기를 고친다.
 struct Price {
+    /// 웹 검색 한 번.
+    static let webSearch = 0.01
+
     var input, output, cacheRead, cacheWrite: Double
 
     static func of(_ model: String) -> Price {

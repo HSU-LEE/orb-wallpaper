@@ -29,7 +29,7 @@ macOS 15 이상, Xcode 16 이상이 필요하다.
 | 입자가 움직이는 방식 | `Packages/OrbCore/Sources/OrbCore/ParticleField.swift` |
 | 카메라, 배경, 입자 수 | `App/OrbScene.swift` |
 | 커튼과 손잡이 | `App/CurtainWindow.swift`, `App/CurtainHandle.swift`, `Packages/OrbCore/Sources/OrbCore/Pull.swift` |
-| 비서의 말투와 지시문 | `Packages/ClaudeChat/Sources/ClaudeChat/Conversation.swift` |
+| 비서의 말투와 지시문 | `Packages/AssistantChat/Sources/AssistantChat/Conversation.swift` |
 | 답변 상태를 구체에 잇는 부분 | `App/Assistant.swift` |
 | 입력칸과 답변의 모양 | `App/AskBar.swift` |
 | 설정 창 | `App/SettingsView.swift` |
@@ -39,5 +39,5 @@ macOS 15 이상, Xcode 16 이상이 필요하다.
 
 ```bash
 swift test --package-path Packages/OrbCore
-swift test --package-path Packages/ClaudeChat
+swift test --package-path Packages/AssistantChat
 ```

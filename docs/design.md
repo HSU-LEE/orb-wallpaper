@@ -101,7 +101,7 @@
 ```
 OrbWallpaper.xcodeproj
 App/                  macOS 앱: 창, 메뉴 막대, RealityKit 장면
-Packages/ClaudeChat/  대화만 하는 부분: 요청, 답변 읽기, 오류, 비용 (네트워크 없이 테스트 가능)
+Packages/AssistantChat/  대화만 하는 부분: 요청, 답변 읽기, 오류, 비용 (네트워크 없이 테스트 가능)
 Packages/OrbCore/     계산만 하는 부분: 상태, 전환, 입자 위치 (화면 없이 테스트 가능)
 ```
 

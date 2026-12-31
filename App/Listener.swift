@@ -1,5 +1,5 @@
 import AVFoundation
-import ClaudeChat
+import AssistantChat
 import Speech
 
 /// 말을 듣고 글로 바꾼다.

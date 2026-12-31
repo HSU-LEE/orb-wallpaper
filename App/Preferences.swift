@@ -1,4 +1,4 @@
-import ClaudeChat
+import AssistantChat
 import Foundation
 import Observation
 

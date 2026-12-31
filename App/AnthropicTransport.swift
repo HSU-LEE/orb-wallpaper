@@ -1,4 +1,4 @@
-import ClaudeChat
+import AssistantChat
 import Foundation
 
 /// 사용자의 API 키로 Anthropic에 바로 보낸다.

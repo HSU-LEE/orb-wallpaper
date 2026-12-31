@@ -28,6 +28,11 @@ private actor Log {
     var events: [Conversation.Event] = []
     var pauses: [Double] = []
     func add(_ event: Conversation.Event) { events.append(event) }
+    var calls: [ToolCall] = []
+    func run(_ call: ToolCall) -> ToolResult {
+        calls.append(call)
+        return ToolResult("결과 \(calls.count)")
+    }
     func addPause(_ seconds: Double) { pauses.append(seconds) }
     var text: String { events.map { if case .text(let text) = $0 { text } else { "" } }.joined() }
     var dollars: Double { events.reduce(0) { if case .cost(let dollars) = $1 { $0 + dollars } else { $0 } } }
@@ -54,7 +59,10 @@ private func ending(_ reason: String) -> [String] {
 }
 
 private func ask(_ conversation: Conversation, _ question: String = "안녕", via transport: FakeTransport, log: Log = Log()) async throws {
-    try await conversation.ask(question, model: .opus, now: Date(timeIntervalSince1970: 0), via: transport) { await log.add($0) }
+    try await conversation.ask(
+        question, now: Date(timeIntervalSince1970: 0), of: ClaudeService(model: .opus), via: transport,
+        onEvent: { await log.add($0) }, runTool: { await log.run($0) }
+    )
 }
 
 @Test func replyArrivesInPieces() async throws {
@@ -99,7 +107,7 @@ func unfinishedReplyIsForgotten(_ reason: String, _ expected: ChatError) async t
     await #expect(throws: expected) {
         try await ask(conversation, via: FakeTransport(.success(ending(reason))), log: log)
     }
-    #expect(await conversation.messages.isEmpty)
+    #expect(await conversation.history.isEmpty)
     #expect(await log.dollars > 0)
 }
 
@@ -108,7 +116,7 @@ func unfinishedReplyIsForgotten(_ reason: String, _ expected: ChatError) async t
     await #expect(throws: ChatError.connectionLost) {
         try await ask(conversation, via: FakeTransport(.success(Array(thinkingAndText.prefix(9)))))
     }
-    #expect(await conversation.messages.isEmpty)
+    #expect(await conversation.history.isEmpty)
 }
 
 @Test func errorInsideTheStreamStopsTheReply() async throws {
@@ -139,7 +147,7 @@ func unfinishedReplyIsForgotten(_ reason: String, _ expected: ChatError) async t
 }
 
 @Test func thinkingBeforeAFallbackIsDropped() throws {
-    var reader = ReplyReader(model: .opus)
+    var reader = ClaudeReader(model: .opus)
     let blocks = [
         #"{"type":"thinking","thinking":"","signature":"old"}"#, #"{"type":"text","text":"앞"}"#,
         #"{"type":"fallback","from":{"model":"claude-opus-5-6"},"to":{"model":"claude-opus-4-8"}}"#,
@@ -148,11 +156,11 @@ func unfinishedReplyIsForgotten(_ reason: String, _ expected: ChatError) async t
     for (index, block) in blocks.enumerated() {
         _ = try reader.read(#"data: {"type":"content_block_start","index":\#(index),"content_block":\#(block)}"#)
     }
-    #expect(reader.contentForHistory == Array(reader.blocks.dropFirst()))
+    #expect(reader.history[0]["content"]?.array == Array(reader.blocks.dropFirst()))
 }
 
 @Test func everyAttemptIsPaidFor() throws {
-    var reader = ReplyReader(model: .opus)
+    var reader = ClaudeReader(model: .opus)
     _ = try reader.read(#"data: {"type":"message_start","message":{"model":"claude-opus-4-8","usage":{"input_tokens":1}}}"#)
     _ = try reader.read(#"data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1,"iterations":[{"type":"message","input_tokens":1000000,"output_tokens":0},{"type":"fallback_message","input_tokens":1000000,"output_tokens":0}]}}"#)
     #expect(reader.dollars == 4 + 5)
@@ -174,4 +182,83 @@ func unfinishedReplyIsForgotten(_ reason: String, _ expected: ChatError) async t
     #expect(spending.dollars(at: february) == 0)
     spending.add(0.5, at: february)
     #expect(spending.dollars(at: february) == 0.5)
+}
+
+private func event(_ json: String) -> String { "data: " + json }
+
+private let toolRequest = [
+    event(#"{"type":"message_start","message":{"model":"claude-opus-5-6","usage":{"input_tokens":10}}}"#),
+    event(#"{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"t1","name":"open_app","input":{}}}"#),
+    event(#"{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"name\":"}}"#),
+    event(#"{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"\"사파리\"}"}}"#),
+    event(#"{"type":"content_block_stop","index":0}"#),
+    event(#"{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"t2","name":"find_files","input":{}}}"#),
+    event(#"{"type":"content_block_stop","index":1}"#),
+    event(#"{"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":10}}"#),
+    event(#"{"type":"message_stop"}"#),
+]
+
+@Test func toolResultsGoBackTogether() async throws {
+    let transport = FakeTransport(.success(toolRequest), .success(thinkingAndText)), log = Log()
+    let conversation = Conversation()
+    try await ask(conversation, via: transport, log: log)
+
+    #expect(await log.calls == [
+        ToolCall(id: "t1", name: "open_app", input: ["name": "사파리"]), ToolCall(id: "t2", name: "find_files", input: [:]),
+    ])
+    let messages = await transport.requests[1]["messages"]!.array!
+    #expect(messages.count == 3)
+    #expect(messages[1]["content"]?.array?.first?["input"] == ["name": "사파리"])
+    #expect(messages[2]["content"] == [
+        ["type": "tool_result", "tool_use_id": "t1", "content": "결과 1", "is_error": false],
+        ["type": "tool_result", "tool_use_id": "t2", "content": "결과 2", "is_error": false],
+    ])
+    #expect(await conversation.history.count == 4)
+}
+
+@Test func endlessToolUseStops() async throws {
+    actor Endless: ChatTransport {
+        func lines(for body: Data) -> AsyncThrowingStream<String, any Error> {
+            AsyncThrowingStream { stream in toolRequest.forEach { stream.yield($0) }; stream.finish() }
+        }
+    }
+    let conversation = Conversation()
+    await #expect(throws: ChatError.self) {
+        try await conversation.ask("?", now: .now, of: ClaudeService(model: .opus), via: Endless(), onEvent: { _ in }, runTool: { _ in ToolResult("") })
+    }
+    #expect(await conversation.history.isEmpty)
+}
+
+@Test func webSearchIsKeptAndPaidFor() throws {
+    var reader = ClaudeReader(model: .opus)
+    var updates: [ReplyUpdate?] = []
+    for json in [
+        #"{"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","id":"s1","name":"web_search","input":{}}}"#,
+        #"{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"query\":\"날씨\"}"}}"#,
+        #"{"type":"content_block_stop","index":0}"#,
+        #"{"type":"content_block_start","index":1,"content_block":{"type":"web_search_tool_result","tool_use_id":"s1","content":[{"type":"web_search_result","encrypted_content":"zzz"}]}}"#,
+        #"{"type":"content_block_start","index":2,"content_block":{"type":"text","text":"","citations":[]}}"#,
+        #"{"type":"content_block_delta","index":2,"delta":{"type":"citations_delta","citation":{"encrypted_index":"q"}}}"#,
+        #"{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"server_tool_use":{"web_search_requests":2}}}"#,
+        #"{"type":"message_stop"}"#,
+    ] { updates.append(try reader.read(event(json))) }
+
+    #expect(updates.first == .searchingWeb)
+    #expect(reader.blocks[0]["input"] == ["query": "날씨"])
+    #expect(reader.blocks[1]["content"]?.array?.first?["encrypted_content"] == "zzz")
+    #expect(reader.blocks[2]["citations"] == [["encrypted_index": "q"]])
+    #expect(reader.dollars == 0.02)
+}
+
+@Test func timesFromTheModelAreChecked() throws {
+    let seoul = TimeZone(identifier: "Asia/Seoul")!
+    func span(_ start: String, _ end: String) throws -> TimeSpan {
+        try TimeSpan(["start": .string(start), "end": .string(end)], from: "start", to: "end", longestDays: 62, timeZone: seoul)
+    }
+    let hour = try span("2026-12-31T15:00", "2026-12-31T16:00:00")
+    #expect(hour.end.timeIntervalSince(hour.start) == 3600)
+    #expect(hour.start == Date(timeIntervalSince1970: 1_798_696_800))
+    for (start, end) in [("내일", "2026-12-31"), ("2026-12-31T16:00", "2026-12-31T15:00"), ("2026-01-01", "2026-12-31"), ("2026-02-31T10:00", "2026-03-04T10:00")] {
+        #expect(throws: BadInput.self) { try span(start, end) }
+    }
 }
