@@ -18,10 +18,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = OrbModel()
     let preferences = makePreferences()
     let account = makeAccount()
+    let library = VoiceLibrary()
+    let permissions = Permissions()
+    private let notifier = Notifier()
+    private(set) lazy var memory = Memory(defaults: preferences.defaults)
+    private(set) lazy var reminders = Reminders(defaults: preferences.defaults, notifier: notifier)
     private(set) lazy var assistant = makeAssistant()
 
     private var hotKey: HotKey?
-    private lazy var curtain: CurtainWindow = {
+    private(set) lazy var curtain: CurtainWindow = {
         let status = CurtainWindow.Status()
         return CurtainWindow(status: status, content: OrbView(
             model: model, assistant: assistant, status: status,
@@ -30,7 +35,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }()
     private lazy var handle = CurtainHandle(assistant: assistant, curtain: curtain)
     private lazy var settingsWindow: NSWindow = {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(preferences: preferences, account: account)))
+        let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(
+            preferences: preferences, account: account, library: library, memory: memory, permissions: permissions,
+            tryVoice: { [weak self] in self?.assistant.tryVoice() }
+        )))
         window.title = "오브 설정"
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
@@ -52,8 +60,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: NSApplication.didChangeScreenParametersNotification, object: nil
         )
 
-        // 돌려보낸 뒤에도 목소리만 계속 나오면 당황스럽다.
-        curtain.onDismiss = { [assistant] in assistant.stop() }
+        curtain.onDismiss = { [assistant] in assistant.curtainClosed() }
+        // 닫아 둔 동안 끝난 일은 알림으로 알린다. 말로 물었으면 목소리로도 들린다.
+        assistant.onFinish = { [curtain, notifier] question, result in
+            if !curtain.isShown { notifier.show(title: question, body: result) }
+        }
+        notifier.onOpen = { [curtain] in curtain.summon() }
+        reminders.onDue = { [assistant] in assistant.announce($0.text) }
         assistant.onApproval = { [curtain] in curtain.summon() }
 
         hotKey = HotKey(HotKey.Actions(
@@ -68,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         // 처음 켰을 때 AI를 고를 곳과 개인정보 안내를 보여 준다.
         if !isReady { openSettings() }
+        if preferences.usesNaturalVoice { library.download() }
     }
 
     /// 커튼을 앱 창들 앞으로 내려 입력받는다. 이미 나와 있으면 돌려보낸다. 아직 AI를 정하지 않았으면 설정부터 연다.
@@ -126,6 +140,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return ChatGPTAccount()
     }
 
+    fileprivate var isWorking: Bool { assistant.isBusy }
+
     private static func makePreferences() -> Preferences {
         #if DEBUG
         if Rehearsal.isOn { return Rehearsal.preferences() }
@@ -134,10 +150,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func makeAssistant() -> Assistant {
+        let tools = DeskTools(preferences: preferences, reminders: reminders, memory: memory)
+        let speaker = Speaker(library: library, preferences: preferences)
         #if DEBUG
-        if let rehearsed = Rehearsal.assistant(preferences, connect: connect) { return rehearsed }
+        if Rehearsal.isOn { return Rehearsal.assistant(preferences, tools, memory, speaker, connect: connect) }
         #endif
-        return Assistant(preferences: preferences, connect: connect)
+        return Assistant(preferences: preferences, tools: tools, memory: memory, speaker: speaker, connect: connect)
     }
 }
 
@@ -147,7 +165,8 @@ private struct OrbMenu: View {
 
     var body: some View {
         Button("물어보기 (\(HotKey.title))", action: app.askOrSetUp)
-        Text("누르고 있으면 말로 물어볼 수 있습니다")
+        Text("\(HotKey.title)를 누르고 있으면 말로 물어볼 수 있습니다")
+        if app.isWorking { Button("하던 일 멈추기", action: app.assistant.stop) }
         Button("설정...", action: app.openSettings)
         Divider()
         Picker("상태 미리 보기", selection: $model.preview) {

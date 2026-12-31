@@ -15,6 +15,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: swift test --package-path Packages/OrbCore
       - run: swift test --package-path Packages/AssistantChat
+      - run: swift test --package-path Packages/NaturalVoice
+      - uses: actions/cache@v4 # 목소리 모델 400MB를 매번 받지 않는다
+        with:
+          path: ~/Library/Application Support/Orb
+          key: supertonic-3-3cadd1e
       # 확인용 실행 방법(App/Rehearsal.swift)은 Debug 빌드에만 있다.
       - run: xcodebuild -project OrbWallpaper.xcodeproj -scheme OrbWallpaper -configuration Debug -derivedDataPath build -quiet build
       - name: Screenshots
@@ -68,6 +73,14 @@ jobs:
           curl -s -o /dev/null -w 'wrong state: %{http_code}\n' "http://127.0.0.1:$port/auth/callback?code=x&state=bad"
           curl -s "http://127.0.0.1:$port/auth/callback?error=access_denied&state=$state" | grep -o '로그인[^<]*'
           sleep 1; screencapture -x shots/b2-declined.png; kill $app_pid
+          pkill Calculator || true; osascript -e 'tell application "Finder" to close every window'
+          "$app" -OrbRehearse full >shots/full.log 2>&1 & app_pid=$!
+          sleep 24; screencapture -x shots/c1-full.png; kill $app_pid; grep '도구' shots/full.log
+          "$app" -OrbRehearse background >shots/background.log 2>&1 & app_pid=$!
+          sleep 7; screencapture -x shots/c2-background.png; kill $app_pid
+          "$app" -OrbRehearse voice >shots/voice.log 2>&1 & app_pid=$!
+          for i in $(seq 90); do grep -q 'natural voice' shots/voice.log && break; sleep 1; done; sleep 2; screencapture -x shots/c3-voice.png
+          kill $app_pid; cat shots/voice.log
           shot badkey 7 -OrbRehearse badkey
           shot microphone 5 -OrbRehearse microphone
       - name: Crash location
