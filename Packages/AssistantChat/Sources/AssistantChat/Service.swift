@@ -7,6 +7,8 @@ public protocol Service: Sendable {
     func question(_ text: String, now: String) -> JSONValue
     func body(history: [JSONValue]) throws -> Data
     func makeReader() -> any ReplyReading
+    /// 200이 아닌 HTTP 응답을 옮긴다.
+    func error(status: Int, body: Data, retryAfter: Double?) -> ChatError
     func answers(_ results: [(call: ToolCall, result: ToolResult)]) -> [JSONValue]
 }
 

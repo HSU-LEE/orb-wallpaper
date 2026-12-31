@@ -42,6 +42,10 @@ public struct ClaudeService: Service {
 
     public func makeReader() -> any ReplyReading { ClaudeReader(model: model) }
 
+    public func error(status: Int, body: Data, retryAfter: Double?) -> ChatError {
+        .claude(status: status, body: body, retryAfter: retryAfter)
+    }
+
     public func answers(_ results: [(call: ToolCall, result: ToolResult)]) -> [JSONValue] {
         // 결과는 메시지 하나에 모아 보내고 다른 글을 섞지 않아야 한다.
         [["role": "user", "content": .array(results.map { call, result in

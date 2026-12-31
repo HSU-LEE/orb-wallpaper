@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import ClaudeChat
+@testable import AssistantChat
 
 /// 준비한 답을 차례로 돌려주고 받은 요청을 적어 둔다.
 private actor FakeTransport: ChatTransport {
@@ -168,9 +168,9 @@ func unfinishedReplyIsForgotten(_ reason: String, _ expected: ChatError) async t
 
 @Test func httpErrorsBecomeReasons() {
     let body = Data(#"{"type":"error","error":{"type":"invalid_request_error","message":"credit balance is too low"}}"#.utf8)
-    #expect(ChatError.http(status: 401, body: body) == .badKey)
-    #expect(ChatError.http(status: 529, body: Data()) == .serverBusy)
-    #expect(ChatError.http(status: 400, body: body).message.contains("credit balance is too low"))
+    #expect(ChatError.claude(status: 401, body: body) == .badKey)
+    #expect(ChatError.claude(status: 529, body: Data()) == .serverBusy)
+    #expect(ChatError.claude(status: 400, body: body).message.contains("credit balance is too low"))
 }
 
 @Test func spendingStartsOverEachMonth() {

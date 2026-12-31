@@ -1,13 +1,16 @@
 /// 조각조각 오는 답변에서 다 완성된 문장을 떼어 낸다. 소리 내어 읽을 단위가 된다.
 public struct SentenceSplitter: Sendable {
     private var pending = ""
+    private var isFirst = true
 
     public init() {}
 
     public mutating func add(_ piece: String) -> [String] {
         pending += piece
         var sentences: [String] = []
-        while let end = Self.sentenceEnd(in: pending) {
+        // 첫 소리가 빨리 나오도록 첫 문장만은 쉼표에서도 끊는다.
+        while let end = Self.sentenceEnd(in: pending) ?? (isFirst ? Self.firstPause(in: pending) : nil) {
+            isFirst = false
             sentences.append(String(pending[..<end]))
             pending = String(pending[end...])
         }
@@ -34,6 +37,14 @@ public struct SentenceSplitter: Sendable {
             }
         }
         return nil
+    }
+
+    private static func firstPause(in text: String) -> String.Index? {
+        guard let comma = text.firstIndex(where: { ",，、".contains($0) }) else { return nil }
+        let next = text.index(after: comma)
+        // "네," 처럼 짧은 말만 따로 읽으면 뚝뚝 끊겨 들린다.
+        guard text.distance(from: text.startIndex, to: comma) >= 8, next < text.endIndex, !text[next].isNumber else { return nil }
+        return next
     }
 
     private static func trimmed(_ text: String) -> String? {

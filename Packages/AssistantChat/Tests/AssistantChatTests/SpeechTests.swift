@@ -1,5 +1,5 @@
 import Testing
-@testable import ClaudeChat
+@testable import AssistantChat
 
 private func split(_ pieces: String...) -> [String] {
     var splitter = SentenceSplitter()
@@ -38,4 +38,9 @@ private func split(_ pieces: String...) -> [String] {
     #expect(transcript.text == "내일 서울 날씨가 어떤지 그리고 우산이 필요해")
     transcript.update("내일 서울 날씨가 어떤지 그리고 우산이 필요해?")
     #expect(transcript.text == "내일 서울 날씨가 어떤지 그리고 우산이 필요해?")
+}
+
+@Test func onlyTheFirstSentenceStopsAtAComma() {
+    #expect(split("햇빛이 공기를 지날 때, 파란빛이 흩어지고, 퍼져요.") == ["햇빛이 공기를 지날 때,", "파란빛이 흩어지고, 퍼져요."])
+    #expect(split("네, 알겠습니다. 끝") == ["네, 알겠습니다.", "끝"])
 }
