@@ -5,6 +5,9 @@ import RealityKit
 /// 카메라, 배경, 입자 구체, 위성을 담은 3D 장면.
 @MainActor
 final class OrbScene {
+    /// 구체의 아래 끝이 화면 바닥에서 얼마나 위에 있는지. 카메라 값을 바꾸면 함께 바꾼다.
+    static let bottomShare: CGFloat = 0.33
+
     let root = Entity()
     var updates: EventSubscription?
 
@@ -19,7 +22,8 @@ final class OrbScene {
     func build() async throws {
         let camera = PerspectiveCamera()
         camera.camera.fieldOfViewInDegrees = 40
-        camera.position.z = 6
+        // 카메라를 조금 내리면 구체가 화면 위쪽으로 올라가 아래에 입력칸 자리가 생긴다.
+        camera.position = [0, -0.3, 6]
         root.addChild(camera)
 
         let backdrop = ModelEntity(

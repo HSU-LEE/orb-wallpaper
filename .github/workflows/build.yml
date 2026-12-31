@@ -33,9 +33,16 @@ jobs:
           touch ~/Desktop/icon-check.txt
           shot settings 5 -OrbRehearse settings
           grep -E 'paste|keychain' shots/settings.log
-          shot reply 7 -OrbRehearse reply
+          keys() { osascript -e "tell application \"System Events\" to $1"; }
+          open ~/Desktop && sleep 2 # 앱 창 하나가 바탕화면을 가린 상황
+          "$app" -OrbRehearse wait >shots/wait.log 2>&1 &
+          sleep 4; screencapture -x shots/1-rest.png
+          keys 'key code 31 using {control down, option down}'; sleep 1
+          keys 'keystroke "why is the sky blue"'; sleep 1; screencapture -x shots/2-typing.png
+          keys 'key code 36'; sleep 6; screencapture -x shots/3-answer.png
+          keys 'key code 53'; sleep 1; screencapture -x shots/4-escaped.png
+          kill $!
           shot badkey 7 -OrbRehearse badkey
-          shot working 5 -OrbPreview working
       - uses: actions/upload-artifact@v4
         if: always()
         with:

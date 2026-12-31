@@ -20,8 +20,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var wallpaper: WallpaperWindow?
     private var hotKey: HotKey?
-    private lazy var askPanel = AskPanel(
-        content: AskView(assistant: assistant, openSettings: { [weak self] in self?.openSettings() })
+    private let focus = AskBarWindow.Focus()
+    private lazy var askBar = AskBarWindow(
+        focus: focus,
+        content: AskBar(assistant: assistant, focus: focus, openSettings: { [weak self] in self?.openSettings() })
     )
     private lazy var settingsWindow: NSWindow = {
         let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(preferences: preferences)))
@@ -35,12 +37,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let wallpaper = WallpaperWindow(content: OrbView(model: model, assistant: assistant))
-        wallpaper.fillMainScreen()
-        wallpaper.orderFront(nil)
         self.wallpaper = wallpaper
+        placeWindows()
+        wallpaper.orderFrontRegardless()
+        askBar.orderFrontRegardless()
+        wallpaper.onClick = { [weak self] in self?.askBar.rest() }
+        askBar.onLeave = { [weak self] in
+            self?.askBar.rest()
+            self?.wallpaper?.rest()
+        }
 
         NotificationCenter.default.addObserver(
-            self, selector: #selector(screensChanged),
+            self, selector: #selector(placeWindows),
             name: NSApplication.didChangeScreenParametersNotification, object: nil
         )
 
@@ -54,22 +62,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if preferences.key == nil { openSettings() }
     }
 
-    /// 입력창을 열거나 닫는다. 아직 키가 없으면 설정부터 연다.
+    /// 배경화면을 앞으로 불러내 입력받는다. 이미 나와 있으면 돌려보낸다. 아직 키가 없으면 설정부터 연다.
     func askOrSetUp() {
-        if preferences.key == nil && assistant.question.isEmpty { openSettings() } else { askPanel.toggle() }
+        if preferences.key == nil { return openSettings() }
+        if focus.isActive { return askBar.rest() }
+        wallpaper?.raise()
+        askBar.raise()
     }
 
     func openSettings() {
-        askPanel.orderOut(nil)
+        askBar.rest()
         NSApp.activate()
         settingsWindow.makeKeyAndOrderFront(nil)
     }
 
-    func showAskPanel() { askPanel.toggle() }
-
     /// 해상도가 바뀌거나 모니터를 꽂고 뺐을 때.
-    @objc private func screensChanged() {
-        wallpaper?.fillMainScreen()
+    @objc private func placeWindows() {
+        // screens의 첫 번째가 메뉴 막대가 있는 주 모니터다. NSScreen.main은 지금 쓰는 창에 따라 바뀐다.
+        guard let screen = NSScreen.screens.first else { return }
+        wallpaper?.setFrame(screen.frame, display: true)
+        askBar.place(on: screen)
     }
 
     private static func makePreferences() -> Preferences {

@@ -29,19 +29,5 @@ struct OrbView: View {
                 }
             }
         }
-        .overlay(alignment: .bottom) { caption }
-    }
-
-    @ViewBuilder private var caption: some View {
-        if assistant.showsCaption, let text = assistant.problem ?? (assistant.answer.isEmpty ? nil : assistant.answer) {
-            Text(text)
-                .font(.title2)
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .truncationMode(.head) // 길어지면 앞을 줄이고 방금 온 말을 보여 준다
-                .foregroundStyle(.white.opacity(0.9))
-                .frame(maxWidth: 640)
-                .padding(.bottom, 120) // Dock 위
-        }
     }
 }

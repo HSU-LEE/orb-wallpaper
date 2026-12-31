@@ -6,7 +6,8 @@ import OrbCore
 /// 자동 화면 확인용 실행 방법. 배포용 빌드에는 들어가지 않는다.
 ///
 /// - `-OrbPreview thinking`: 상태 하나를 미리 보기로 띄운다.
-/// - `-OrbRehearse reply`: 준비된 답변으로 대화 화면을 띄운다. 네트워크를 쓰지 않는다.
+/// - `-OrbRehearse reply`: 질문을 하나 보내고 준비된 답변을 받는다. 네트워크를 쓰지 않는다.
+/// - `-OrbRehearse wait`: 준비된 답변으로 이어 두고, 직접 누르고 입력하기를 기다린다.
 /// - `-OrbRehearse badkey`: 틀린 키로 진짜 API에 물어 오류 화면을 띄운다.
 /// - `-OrbRehearse settings`: 설정 창을 띄운다.
 @MainActor
@@ -27,7 +28,7 @@ enum Rehearsal {
 
     static func assistant(_ preferences: Preferences) -> Assistant? {
         switch scene {
-        case "reply":
+        case "reply", "wait":
             _ = preferences.saveKey("rehearsal")
             return Assistant(preferences: preferences) { _ in CannedReply() }
         case "badkey":
@@ -42,7 +43,7 @@ enum Rehearsal {
         app.model.preview = preview
         switch scene {
         case "reply", "badkey":
-            app.showAskPanel()
+            app.askOrSetUp()
             app.assistant.ask("하늘은 왜 파란색이야?")
         case "settings":
             // 붙여넣기 단축키는 메인 메뉴에 붙여넣기 항목이 있어야 듣는다.

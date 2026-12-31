@@ -11,7 +11,8 @@ macOS 15 이상, Xcode 16 이상이 필요하다.
 1. `OrbWallpaper.xcodeproj`를 Xcode로 연다.
 2. ⌘R을 누른다. Dock에는 나타나지 않고 바탕화면과 메뉴 막대에만 나타난다.
 3. 처음 켜면 설정 창이 뜬다. [Claude Console](https://platform.claude.com/settings/keys)에서 만든 API 키를 넣는다.
-4. 어디서든 ⌃⌥O를 누르고 묻는다. Esc를 누르면 입력창이 닫힌다.
+4. 구체 아래 입력칸을 누르거나, 어디서든 ⌃⌥O를 누르고 묻는다. 다른 창이 가리고 있으면 배경화면이 앞으로 나오고,
+   Esc를 누르거나 빈 곳을 누르면 돌아간다.
 
 종료, 설정, 상태 미리 보기는 메뉴 막대의 점 무늬 아이콘에 있다.
 
@@ -28,7 +29,8 @@ macOS 15 이상, Xcode 16 이상이 필요하다.
 | 바탕화면에 깔리는 창 | `App/WallpaperWindow.swift` |
 | 비서의 말투와 지시문 | `Packages/ClaudeChat/Sources/ClaudeChat/Conversation.swift` |
 | 답변 상태를 구체에 잇는 부분 | `App/Assistant.swift` |
-| 입력창, 설정 창 | `App/AskPanel.swift`, `App/SettingsView.swift` |
+| 입력칸과 답변의 모양 | `App/AskBar.swift` |
+| 설정 창 | `App/SettingsView.swift` |
 | 단축키 | `App/HotKey.swift` |
 
 ## 테스트
