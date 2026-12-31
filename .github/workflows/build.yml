@@ -70,19 +70,12 @@ jobs:
           curl -s "http://127.0.0.1:$port/auth/callback?error=access_denied&state=$state" | grep -o '로그인[^<]*'
           sleep 1; screencapture -x shots/b2-declined.png; kill $app_pid
           shot badkey 7 -OrbRehearse badkey
-      - name: Crash report
+      - name: Crash location
         if: failure()
         run: |
-          sleep 5
-          python3 - <<'PY'
-          import glob, json, os
-          for path in glob.glob(os.path.expanduser("~/Library/Logs/DiagnosticReports/OrbWallpaper*.ips")):
-              report = json.loads(open(path).read().split("\n", 1)[1])
-              print("CRASH", report.get("exception"), report.get("asi"))
-              images = report["usedImages"]
-              for frame in report["threads"][report["faultingThread"]]["frames"][:25]:
-                  print("CRASH", images[frame["imageIndex"]].get("name"), frame.get("symbol"), frame.get("sourceFile"), frame.get("sourceLine"))
-          PY
+          sudo lldb --batch -o run -k "bt 40" -k quit -- build/Build/Products/Debug/OrbWallpaper.app/Contents/MacOS/OrbWallpaper -OrbRehearse settings &
+          sleep 25; sudo pkill OrbWallpaper || true
+          wait || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
