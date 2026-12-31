@@ -107,7 +107,7 @@ private func read(_ events: String...) throws -> ChatGPTReader {
 
 @Test func planRequestsLeaveOutForbiddenFields() throws {
     let service = ChatGPTService(model: "m")
-    let body = try JSONDecoder().decode(JSONValue.self, from: service.body(history: [service.question("?", now: "")]))
+    let body = try JSONDecoder().decode(JSONValue.self, from: service.body(history: [service.question("?", context: "")]))
     #expect(body["store"] == false && body["stream"] == true)
     #expect(body["max_output_tokens"] == nil)
 }

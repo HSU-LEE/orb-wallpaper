@@ -10,9 +10,9 @@ public struct ChatGPTService: Service {
 
     public var id: String { "chatgpt" }
 
-    public func question(_ text: String, now: String) -> JSONValue {
+    public func question(_ text: String, context: String) -> JSONValue {
         ["role": "user", "content": [
-            ["type": "input_text", "text": .string("<now>\(now)</now>")],
+            ["type": "input_text", "text": .string(context)],
             ["type": "input_text", "text": .string(text)],
         ]]
     }

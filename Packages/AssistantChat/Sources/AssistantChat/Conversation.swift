@@ -15,7 +15,7 @@ public actor Conversation {
     }
 
     /// 도구를 쓰느라 질문 하나에 요청을 보낼 수 있는 횟수. 같은 일을 끝없이 되풀이하지 않게 한다.
-    private static let mostRounds = 12
+    private static let mostRounds = 25
 
     private let pause: @Sendable (Double) async throws -> Void
     private(set) var history: [JSONValue] = []
@@ -31,13 +31,16 @@ public actor Conversation {
 
     /// 답변이 끝까지 오면 돌아온다. 실패하면 질문도 기억에서 빼서 대화를 묻기 전으로 되돌린다.
     public func ask(
-        _ question: String, now: Date, of service: any Service, via transport: any ChatTransport,
+        _ question: String, now: Date, memory: [String] = [], of service: any Service, via transport: any ChatTransport,
         onEvent: @Sendable (Event) async -> Void,
         runTool: @Sendable (ToolCall) async -> ToolResult
     ) async throws {
         // 다른 서비스가 쓴 답변은 모양이 달라 이어 붙일 수 없다.
         if serviceID != service.id { (history, serviceID) = ([], service.id) }
-        var turn = [service.question(question, now: Self.clock(now))]
+        var context = "<now>\(Self.clock(now))</now>"
+        // 기억은 대화를 시작할 때 한 번만 알려 준다. 그 뒤에 기억한 것은 대화 안에 이미 있다.
+        if history.isEmpty, !memory.isEmpty { context += "\n<memory>\n\(memory.joined(separator: "\n"))\n</memory>" }
+        var turn = [service.question(question, context: context)]
 
         for _ in 0..<Self.mostRounds {
             let reply = try await receive(service.body(history: history + turn), from: service, via: transport, onEvent: onEvent)

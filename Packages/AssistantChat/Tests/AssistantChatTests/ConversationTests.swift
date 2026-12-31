@@ -262,3 +262,31 @@ private let toolRequest = [
         #expect(throws: BadInput.self) { try span(start, end) }
     }
 }
+
+@Test func memoryIsToldOnceAtTheStart() async throws {
+    let transport = FakeTransport(.success(thinkingAndText), .success(thinkingAndText))
+    let conversation = Conversation()
+    for question in ["안녕", "또 안녕"] {
+        try await conversation.ask(
+            question, now: .now, memory: ["사용자의 이름은 민수다."], of: ClaudeService(model: .opus), via: transport,
+            onEvent: { _ in }, runTool: { _ in ToolResult("") }
+        )
+    }
+    let messages = await transport.requests[1]["messages"]!.array!
+    func context(_ message: JSONValue) -> String { message["content"]?.array?.first?["text"]?.string ?? "" }
+    #expect(context(messages[0]).contains("민수"))
+    #expect(!context(messages[2]).contains("민수"))
+}
+
+@Test func everyToolIsDescribedForBothServices() throws {
+    for tool in DeskTool.allCases {
+        #expect(!tool.description.isEmpty)
+        #expect(tool.schema["additionalProperties"] == false)
+    }
+    #expect(ClaudeService.tools.array?.count == DeskTool.allCases.count + 1)
+    #expect(ChatGPTService.tools.array?.count == DeskTool.allCases.count + 1)
+}
+
+@Test func whatCannotBeUndoneNeedsPermission() {
+    #expect(Set(DeskTool.allCases.filter(\.isSensitive)) == [.addCalendarEvent, .readFile, .writeFile, .moveToTrash, .openItem, .runCommand])
+}

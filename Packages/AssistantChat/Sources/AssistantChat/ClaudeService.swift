@@ -8,10 +8,10 @@ public struct ClaudeService: Service {
 
     public var id: String { "claude" }
 
-    public func question(_ text: String, now: String) -> JSONValue {
+    public func question(_ text: String, context: String) -> JSONValue {
         ["role": "user", "content": [
             // 시각을 지시문에 넣으면 매번 앞부분이 달라져 캐시도 못 쓰고, 생각 블록 검사에도 걸린다.
-            ["type": "text", "text": .string("<now>\(now)</now>")],
+            ["type": "text", "text": .string(context)],
             ["type": "text", "text": .string(text)],
         ]]
     }
