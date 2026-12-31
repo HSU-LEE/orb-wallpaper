@@ -5,6 +5,7 @@ import Carbon.HIToolbox
 /// 오래된 Carbon 함수를 쓰는 이유는, 키 입력 전체를 엿보는 방식과 달리 손쉬운 사용 권한이 필요 없기 때문이다.
 @MainActor
 final class HotKey {
+    /// 메뉴에 보여 줄 이름.
     static let title = "⌃⌥O"
 
     private let action: () -> Void

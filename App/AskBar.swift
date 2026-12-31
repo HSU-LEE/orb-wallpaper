@@ -3,31 +3,34 @@ import SwiftUI
 
 /// 구체 아래에 놓이는 답변 자막과 입력칸.
 struct AskBar: View {
+    /// 입력칸 아래에 커튼 손잡이가 놓이는 자리의 높이.
+    static let gripHeight: CGFloat = 32
+
     let assistant: Assistant
-    let focus: AskBarWindow.Focus
+    let isActive: Bool
     let openSettings: () -> Void
 
     @State private var text = ""
     @FocusState private var isTyping: Bool
 
-    private var glow: Color {
-        let color = OrbLook.look(for: assistant.state).color
-        return Color(red: Double(color.x), green: Double(color.y), blue: Double(color.z))
-    }
+    private var glow: Color { assistant.state.color }
 
     var body: some View {
         VStack(spacing: 14) {
             Spacer(minLength: 0)
-            if assistant.showsCaption || focus.isActive { caption }
+            caption
             bar
         }
         .padding(.horizontal, 24)
-        .padding(.bottom, 32) // 입력칸의 빛이 잘리지 않을 만큼
+        .padding(.bottom, Self.gripHeight)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .bottom) {
+            Capsule().fill(.white.opacity(0.3)).frame(width: 44, height: 4).padding(.bottom, 8)
+        }
         .environment(\.colorScheme, .dark)
         .animation(.easeInOut(duration: 0.4), value: assistant.state)
-        .animation(.easeOut(duration: 0.25), value: focus.isActive)
-        .onChange(of: focus.isActive) { _, isActive in isTyping = isActive }
+        .animation(.easeOut(duration: 0.25), value: isActive)
+        .onChange(of: isActive, initial: true) { isTyping = isActive }
     }
 
     @ViewBuilder private var caption: some View {
@@ -83,12 +86,12 @@ struct AskBar: View {
                 LinearGradient(colors: [glow.opacity(0.9), glow.opacity(0.15), glow.opacity(0.6)], startPoint: .leading, endPoint: .trailing)
             )
         }
-        .shadow(color: glow.opacity(focus.isActive ? 0.45 : 0), radius: 14)
-        .opacity(focus.isActive || assistant.isBusy ? 1 : 0.8)
+        .shadow(color: glow.opacity(isActive ? 0.45 : 0), radius: 14)
+        .opacity(isActive || assistant.isBusy ? 1 : 0.8)
     }
 
     private var prompt: Text {
-        Text(focus.isActive ? "무엇이든 물어보세요" : "눌러서 물어보기  \(HotKey.title)")
+        Text("무엇이든 물어보세요")
             .foregroundStyle(.white.opacity(0.55))
     }
 
@@ -98,7 +101,7 @@ struct AskBar: View {
                 Button("멈추기", systemImage: "stop.fill", action: assistant.stop)
             } else if !text.isEmpty {
                 Button("보내기", systemImage: "arrow.up.circle.fill", action: send)
-            } else if focus.isActive && !assistant.question.isEmpty {
+            } else if !assistant.question.isEmpty {
                 Button("새 대화", systemImage: "plus.bubble", action: assistant.startOver)
             }
             Button("설정", systemImage: "gearshape", action: openSettings)

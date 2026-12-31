@@ -9,10 +9,12 @@ Mac 바탕화면에 사는 3D 비서. 지금은 2단계로, 글로 묻고 답을
 macOS 15 이상, Xcode 16 이상이 필요하다.
 
 1. `OrbWallpaper.xcodeproj`를 Xcode로 연다.
-2. ⌘R을 누른다. Dock에는 나타나지 않고 바탕화면과 메뉴 막대에만 나타난다.
+2. ⌘R을 누른다. Dock에는 나타나지 않고 메뉴 막대에 아이콘이 생긴다.
 3. 처음 켜면 설정 창이 뜬다. [Claude Console](https://platform.claude.com/settings/keys)에서 만든 API 키를 넣는다.
-4. 구체 아래 입력칸을 누르거나, 어디서든 ⌃⌥O를 누르고 묻는다. 다른 창이 가리고 있으면 배경화면이 앞으로 나오고,
-   Esc를 누르거나 빈 곳을 누르면 돌아간다.
+4. 메뉴 막대 바로 아래 가운데의 작은 손잡이를 아래로 끌면 오브가 커튼처럼 내려온다. 바로 입력하면 된다.
+5. 빈 곳을 잡고 위로 올리거나 Esc를 누르면 원래 배경화면으로 돌아간다.
+
+다른 창이 바탕화면을 가리고 있을 때는 어디서든 ⌃⌥O를 누른다. 다시 누르면 돌아간다.
 
 종료, 설정, 상태 미리 보기는 메뉴 막대의 점 무늬 아이콘에 있다.
 
@@ -26,7 +28,7 @@ macOS 15 이상, Xcode 16 이상이 필요하다.
 | 상태별 색, 크기, 빠르기 | `Packages/OrbCore/Sources/OrbCore/OrbLook.swift` |
 | 입자가 움직이는 방식 | `Packages/OrbCore/Sources/OrbCore/ParticleField.swift` |
 | 카메라, 배경, 입자 수 | `App/OrbScene.swift` |
-| 바탕화면에 깔리는 창 | `App/WallpaperWindow.swift` |
+| 커튼과 손잡이 | `App/CurtainWindow.swift`, `App/CurtainHandle.swift`, `Packages/OrbCore/Sources/OrbCore/Pull.swift` |
 | 비서의 말투와 지시문 | `Packages/ClaudeChat/Sources/ClaudeChat/Conversation.swift` |
 | 답변 상태를 구체에 잇는 부분 | `App/Assistant.swift` |
 | 입력칸과 답변의 모양 | `App/AskBar.swift` |

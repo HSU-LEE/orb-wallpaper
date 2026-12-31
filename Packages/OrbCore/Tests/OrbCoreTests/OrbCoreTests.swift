@@ -98,3 +98,31 @@ func voiceMovesTheOrb(_ state: OrbState) {
     #expect(levels.allSatisfy { (0...1).contains($0) })
     #expect(levels.max()! - levels.min()! > 0.5)
 }
+
+/// `from`에서 `to`까지 `seconds` 동안 고르게 끌었을 때.
+private func pull(shown: Double, from: Double, to: Double, seconds: Double) -> (shown: Double, opens: Bool) {
+    var pull = Pull(shown: shown, height: 1000, y: from, time: 0)
+    for step in 1...20 {
+        let share = Double(step) / 20
+        pull.move(to: from + (to - from) * share, time: seconds * share)
+    }
+    return (pull.shown, pull.endsOpen(at: seconds))
+}
+
+@Test func curtainFollowsTheMouse() {
+    #expect(pull(shown: 0, from: 990, to: 690, seconds: 2).shown == 300)
+    #expect(pull(shown: 0, from: 500, to: 900, seconds: 2).shown == 0)
+    #expect(pull(shown: 1000, from: 500, to: 100, seconds: 2).shown == 1000)
+}
+
+@Test func slowPullOpensOnlyWhenPulledFarEnough() {
+    #expect(!pull(shown: 0, from: 990, to: 890, seconds: 2).opens)
+    #expect(pull(shown: 0, from: 990, to: 690, seconds: 2).opens)
+    #expect(pull(shown: 1000, from: 100, to: 200, seconds: 2).opens)
+    #expect(!pull(shown: 1000, from: 100, to: 400, seconds: 2).opens)
+}
+
+@Test func flickGoesWhereItWasThrown() {
+    #expect(pull(shown: 0, from: 990, to: 890, seconds: 0.1).opens)
+    #expect(!pull(shown: 1000, from: 100, to: 200, seconds: 0.1).opens)
+}

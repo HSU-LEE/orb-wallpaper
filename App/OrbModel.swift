@@ -7,5 +7,4 @@ import OrbCore
 final class OrbModel {
     /// 메뉴에서 고른 미리 보기. nil이면 비서의 실제 상태를 보여 준다.
     var preview: OrbState?
-    var isPaused = false
 }
