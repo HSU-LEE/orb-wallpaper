@@ -14,7 +14,7 @@ public struct OrbAnimator: Equatable, Sendable {
     /// 목소리 크기. 0에서 1.
     public var level: Float = 0
 
-    public private(set) var look = OrbLook.look(for: .idle)
+    public private(set) var look: OrbLook
     private(set) var smoothLevel: Float = 0
     private(set) var breathPhase = 0.0
     private(set) var spinAngle = 0.0
@@ -23,7 +23,10 @@ public struct OrbAnimator: Equatable, Sendable {
     private(set) var ripplePhase = 0.0
     private(set) var orbitAngle = 0.0
 
-    public init() {}
+    public init(state: OrbState = .idle) {
+        self.state = state
+        look = .look(for: state)
+    }
 
     public mutating func advance(by seconds: Float) {
         let dt = min(max(seconds, 0), Self.longestFrame)

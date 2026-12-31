@@ -14,6 +14,17 @@ final class Preferences {
     var chatGPTModel: String {
         didSet { defaults.set(chatGPTModel, forKey: "chatGPTModel") }
     }
+    /// 켜면 파일, 명령, 카메라, 화면을 쓸 때 매번 묻지 않는다.
+    var hasFullAccess: Bool {
+        didSet { defaults.set(hasFullAccess, forKey: "hasFullAccess") }
+    }
+    /// 신경망 목소리를 쓸지. 끄면 Mac의 기본 목소리로 읽는다.
+    var usesNaturalVoice: Bool {
+        didSet { defaults.set(usesNaturalVoice, forKey: "usesNaturalVoice") }
+    }
+    var voice: String {
+        didSet { defaults.set(voice, forKey: "voice") }
+    }
     /// ChatGPT 요금제에서 쓴다는 안내를 봤는지.
     var hasSeenPlanNotice: Bool {
         didSet { defaults.set(hasSeenPlanNotice, forKey: "hasSeenPlanNotice") }
@@ -39,7 +50,7 @@ final class Preferences {
     /// 키체인을 매번 열지 않도록 한 번 읽어 들고 있는다.
     private(set) var key: String?
 
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored private let keyStore: KeyStore
 
     init(defaults: UserDefaults = .standard, keyStore: KeyStore = KeyStore()) {
@@ -48,6 +59,9 @@ final class Preferences {
         provider = defaults.string(forKey: "provider").flatMap(Provider.init) ?? .chatGPT
         chatGPTModel = defaults.string(forKey: "chatGPTModel") ?? ""
         hasSeenPlanNotice = defaults.bool(forKey: "hasSeenPlanNotice")
+        hasFullAccess = defaults.bool(forKey: "hasFullAccess")
+        usesNaturalVoice = defaults.object(forKey: "usesNaturalVoice") as? Bool ?? true
+        voice = defaults.string(forKey: "voice") ?? "F1"
         model = defaults.string(forKey: "model").flatMap(ClaudeModel.init) ?? .opus
         monthlyLimit = defaults.object(forKey: "monthlyLimit") as? Double ?? 5
         readsTypedAnswers = defaults.bool(forKey: "readsTypedAnswers")

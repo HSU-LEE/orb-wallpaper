@@ -11,7 +11,7 @@ struct OrbView: View {
 
     var body: some View {
         ZStack {
-            Color.black
+            Color(red: 0.03, green: 0.04, blue: 0.07)
             // 뗐다가 다시 붙이면 예전 장면은 그려지지 않으므로 열 때마다 새로 만든다.
             if status.isShowing { orb }
         }
@@ -19,10 +19,6 @@ struct OrbView: View {
             AskBar(assistant: assistant, isActive: status.isTyping, openSettings: openSettings)
                 .frame(width: status.askArea.width, height: status.askArea.height)
                 .padding(.bottom, status.askArea.minY)
-        }
-        .overlay(alignment: .bottom) {
-            // 내려오는 커튼의 끝단.
-            Rectangle().fill(assistant.state.color.opacity(0.6)).frame(height: 2)
         }
         .ignoresSafeArea()
         .task { _ = try? await OrbScene.parts() }
@@ -33,7 +29,11 @@ struct OrbView: View {
             content.camera = .virtual
             let scene: OrbScene
             do {
-                scene = try OrbScene(parts: await OrbScene.parts())
+                let screen = NSScreen.screens[0]
+                scene = try await OrbScene(
+                    parts: OrbScene.parts(), backdrop: Textures.backdrop(for: screen),
+                    aspect: Float(screen.frame.width / screen.frame.height), state: assistant.state
+                )
             } catch {
                 NSLog("오브 장면을 만들지 못했습니다: \(error)")
                 return

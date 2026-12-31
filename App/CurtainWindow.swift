@@ -31,6 +31,8 @@ final class CurtainWindow: NSPanel {
     private let clip = NSView()
     private let scene: NSView
     private var shown: CGFloat = 0
+    /// 사용자의 눈에 보이는지.
+    var isShown: Bool { isOpen }
     private var isOpen = false
     /// 단축키로 앱 창들 앞에 나와 있는지.
     private var isSummoned = false
@@ -52,6 +54,8 @@ final class CurtainWindow: NSPanel {
 
         clip.wantsLayer = true
         clip.layer?.backgroundColor = .black
+        clip.layer?.cornerCurve = .continuous
+        clip.layer?.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner] // 아래쪽 두 모서리
         clip.clipsToBounds = true
         clip.addSubview(scene)
         contentView = NSView()
@@ -152,6 +156,8 @@ final class CurtainWindow: NSPanel {
 
     private func show(_ length: CGFloat) {
         shown = length
+        // 내려오는 동안에는 아래쪽이 둥근 판처럼 보이다가, 다 내려오면 화면에 꼭 맞는다.
+        clip.layer?.cornerRadius = min(28, frame.height - length)
         // 장면의 아래 끝을 커튼의 아래 끝에 맞춰 함께 내려오게 한다.
         clip.frame = NSRect(x: 0, y: frame.height - length, width: frame.width, height: length)
         scene.frame = NSRect(origin: .zero, size: frame.size)

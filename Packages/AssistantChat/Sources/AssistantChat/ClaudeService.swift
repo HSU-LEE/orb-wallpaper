@@ -51,9 +51,19 @@ public struct ClaudeService: Service {
         [["role": "user", "content": .array(results.map { call, result in
             [
                 "type": "tool_result", "tool_use_id": .string(call.id),
-                "content": .string(result.text), "is_error": .bool(result.isError),
+                "content": Self.content(result), "is_error": .bool(result.isError),
             ]
         })]]
+    }
+}
+
+private extension ClaudeService {
+    static func content(_ result: ToolResult) -> JSONValue {
+        guard let image = result.image else { return .string(result.text) }
+        return [
+            ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": .string(image.base64EncodedString())]],
+            ["type": "text", "text": .string(result.text)],
+        ]
     }
 }
 

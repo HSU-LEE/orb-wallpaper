@@ -10,9 +10,11 @@ public struct ToolCall: Equatable, Sendable {
 public struct ToolResult: Equatable, Sendable {
     public let text: String
     public let isError: Bool
+    /// AI에게 보여 줄 사진(JPEG).
+    public let image: Data?
 
-    public init(_ text: String, isError: Bool = false) {
-        (self.text, self.isError) = (text, isError)
+    public init(_ text: String, isError: Bool = false, image: Data? = nil) {
+        (self.text, self.isError, self.image) = (text, isError, image)
     }
 }
 
@@ -31,13 +33,16 @@ public enum DeskTool: String, CaseIterable, Sendable {
     case moveToTrash = "move_to_trash"
     case openApp = "open_app"
     case openItem = "open_item"
+    case lookAtScreen = "look_at_screen"
+    case lookThroughCamera = "look_through_camera"
+    case setVolume = "set_volume"
     case runCommand = "run_command"
 
     /// 되돌리기 어렵거나 내용을 밖으로 내보낼 수 있는 일. 전체 권한을 켜지 않았으면 매번 허락을 받는다.
     public var isSensitive: Bool {
         switch self {
-        case .addCalendarEvent, .readFile, .writeFile, .moveToTrash, .openItem, .runCommand: true
-        case .calendarEvents, .setReminder, .listReminders, .cancelReminder, .remember, .forget, .findFiles, .openApp: false
+        case .addCalendarEvent, .readFile, .writeFile, .moveToTrash, .openItem, .lookAtScreen, .lookThroughCamera, .runCommand: true
+        case .calendarEvents, .setReminder, .listReminders, .cancelReminder, .remember, .forget, .findFiles, .openApp, .setVolume: false
         }
     }
 
@@ -60,8 +65,11 @@ public enum DeskTool: String, CaseIterable, Sendable {
         case .moveToTrash: "파일이나 폴더를 휴지통으로 옮긴다."
         case .openApp: "Mac에 설치된 앱을 연다."
         case .openItem: "파일, 폴더, 웹 주소를 연다. mailto: 주소를 열면 메일 쓰는 창이 뜬다."
+        case .lookAtScreen: "지금 Mac 화면을 찍어 본다. 화면에 보이는 것을 물으면 쓴다."
+        case .lookThroughCamera: "Mac의 카메라로 사진을 한 장 찍어 본다. 사용자나 들고 있는 물건을 봐 달라고 하면 쓴다."
+        case .setVolume: "스피커의 음량을 바꾼다."
         case .runCommand:
-            "zsh 명령을 홈 폴더에서 실행하고 결과를 돌려준다. 다른 도구로 할 수 없을 때만 쓴다. 앱을 조종하려면 osascript를 쓴다. 60초를 넘기거나 입력을 기다리는 명령은 쓸 수 없다."
+            "zsh 명령을 홈 폴더에서 실행하고 결과를 돌려준다. 다른 도구로 할 수 없을 때만 쓴다. 앱을 조종하려면 osascript를 쓴다. 음악 재생, 다크 모드, 배터리(pmset), 와이파이(networksetup), 잠자기 같은 Mac의 다른 기능도 이것으로 다룬다. 60초를 넘기거나 입력을 기다리는 명령은 쓸 수 없다."
         }
     }
 
@@ -76,7 +84,8 @@ public enum DeskTool: String, CaseIterable, Sendable {
             [("title", text("제목")), ("start", text("시작. \(time)")), ("end", text("끝. 말하지 않았으면 시작 한 시간 뒤. \(time)")),
              ("location", text("장소. 없으면 빈 글"))]
         case .setReminder: [("text", text("알려 줄 말")), ("time", text("울릴 시각. \(time)"))]
-        case .listReminders: []
+        case .listReminders, .lookAtScreen, .lookThroughCamera: []
+        case .setVolume: [("percent", ["type": "integer", "description": "0에서 100. 0은 소리 끄기"])]
         case .cancelReminder: [("id", text("알림의 id"))]
         case .remember, .forget: [("fact", text("한 문장. 예: 사용자의 이름은 민수다."))]
         case .findFiles: [("name", text("파일 이름의 일부"))]

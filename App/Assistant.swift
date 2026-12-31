@@ -19,12 +19,16 @@ final class Assistant {
 
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private let connect: () throws(ChatError) -> Connection
-    @ObservationIgnored private let tools = DeskTools()
+    @ObservationIgnored private let tools: DeskTools
+    @ObservationIgnored private let memory: Memory
+    /// 질문 하나가 끝났을 때. 답이나 오류를 알린다.
+    @ObservationIgnored var onFinish: (_ question: String, _ result: String) -> Void = { _, _ in }
+    @ObservationIgnored private var lastAsked = Date.distantPast
     /// 허락을 물을 때. 커튼이 닫혀 있으면 열어야 한다.
     @ObservationIgnored var onApproval: () -> Void = {}
     @ObservationIgnored private var answering: CheckedContinuation<Bool, Never>?
     @ObservationIgnored private let listener: any Hearing
-    @ObservationIgnored private let speaker = Speaker()
+    @ObservationIgnored private let speaker: Speaker
     @ObservationIgnored private var conversation = Conversation()
 
     /// 새 일을 시작할 때마다 1씩 는다. 멈춘 일이 뒤늦게 끝나며 새 일의 상태를 바꾸는 것을 막는다.
@@ -35,10 +39,11 @@ final class Assistant {
     @ObservationIgnored private var stoppedTalkingAt: Date?
 
     init(
-        preferences: Preferences, listener: (any Hearing)? = nil,
+        preferences: Preferences, tools: DeskTools, memory: Memory, speaker: Speaker, listener: (any Hearing)? = nil,
         connect: @escaping () throws(ChatError) -> Connection
     ) {
         self.preferences = preferences
+        (self.tools, self.memory, self.speaker) = (tools, memory, speaker)
         self.listener = listener ?? Listener()
         self.connect = connect
         speaker.onFinish = { [weak self] in
@@ -71,6 +76,7 @@ final class Assistant {
     func startListening() {
         let turn = begin(.listening)
         heard = ""
+        speaker.warmUp()
         work = Task {
             do {
                 try await listener.start(language: preferences.spokenLanguage) { text in
@@ -109,6 +115,9 @@ final class Assistant {
         let turn = begin(.thinking)
         question = text
         answer = ""
+        // 한참 만에 다시 물으면 새 이야기로 본다. 오래가야 할 것은 기억에 있다.
+        if lastAsked.timeIntervalSinceNow < -3 * 3600 { conversation = Conversation() }
+        lastAsked = .now
 
         let connection: Connection
         do { connection = try connect() } catch { return fail(error.message) }
@@ -117,9 +126,10 @@ final class Assistant {
         }
 
         let readsAloud = aloud || preferences.readsTypedAnswers
-        work = Task { [conversation] in
+        if readsAloud { speaker.warmUp() }
+        work = Task { [conversation, facts = memory.facts] in
             do {
-                try await conversation.ask(text, now: .now, of: connection.service, via: connection.transport) { event in
+                try await conversation.ask(text, now: .now, memory: facts, of: connection.service, via: connection.transport) { event in
                     await self.receive(event, turn: turn, aloud: readsAloud)
                 } runTool: { call in
                     await self.use(call, turn: turn, aloud: readsAloud)
@@ -128,11 +138,28 @@ final class Assistant {
                 work = nil
                 if readsAloud, let rest = sentences.finish() { speaker.say(rest) }
                 if !speaker.isSpeaking { state = .idle }
+                onFinish(text, answer.trimmingCharacters(in: .whitespacesAndNewlines))
             } catch {
                 guard turn == self.turn, !(error is CancellationError) else { return }
-                fail((error as? ChatError ?? .other(error.localizedDescription)).message)
+                let reason = (error as? ChatError ?? .other(error.localizedDescription)).message
+                fail(reason)
+                onFinish(text, reason)
             }
         }
+    }
+
+    /// 맞춰 둔 알림을 말로 알려 준다. 다른 일을 하는 중이면 방해하지 않고 macOS 알림에 맡긴다.
+    func announce(_ text: String) {
+        guard !isBusy else { return }
+        _ = begin(.speaking)
+        (question, answer) = ("", text)
+        speaker.say(text)
+    }
+
+    /// 목소리를 고를 때 들어 보는 말.
+    func tryVoice() {
+        guard !isBusy else { return }
+        announce("안녕하세요, 오브예요. 오늘 하루도 잘 챙겨 드릴게요.")
     }
 
     @ObservationIgnored private var sentences = SentenceSplitter()
@@ -141,7 +168,7 @@ final class Assistant {
         // 멈춘 질문이라도 이미 쓴 돈은 센다.
         if case .cost(let dollars) = event { preferences.spend(dollars) }
         guard turn == self.turn else { return }
-        if event == .searchingWeb { startUsing("웹을 찾아보는 중", aloud: aloud) }
+        if event == .searchingWeb { startUsing("웹을 찾아보고 있어요", aloud: aloud) }
         guard case .text(let piece) = event else { return }
         activity = nil
         answer += piece
@@ -154,12 +181,12 @@ final class Assistant {
 
     private func use(_ call: ToolCall, turn: Int, aloud: Bool) async -> ToolResult {
         guard turn == self.turn else { return ToolResult("멈췄다.", isError: true) }
-        startUsing(DeskTool(rawValue: call.name)?.activity ?? "일하는 중", aloud: aloud)
+        startUsing(DeskTool(rawValue: call.name)?.activity ?? "작업하고 있어요", aloud: aloud)
         let result = await tools.run(call) { approval in
             await self.ask(for: approval, turn: turn, aloud: aloud)
         }
         #if DEBUG
-        NSLog("도구 %@: %@", call.name, result.text)
+        NSLog("도구 %@: %@ [사진 %d바이트]", call.name, result.text, result.image?.count ?? 0)
         #endif
         if turn == self.turn {
             activity = nil
@@ -196,6 +223,12 @@ final class Assistant {
     }
 
     // MARK: 멈추기
+
+    /// 커튼을 닫았을 때. 하던 일은 끝까지 하고, 끝나면 `onFinish`로 알린다.
+    func curtainClosed() {
+        // 듣던 중이면 마음을 바꾼 것이고, 답이 다 나온 뒤면 더 들을 필요가 없는 것이다.
+        if state == .listening || (state == .speaking && work == nil) { stop() }
+    }
 
     /// 듣기, 답변, 읽기를 모두 멈춘다. 멈춘 질문은 다음 질문에 이어지지 않는다.
     func stop() {

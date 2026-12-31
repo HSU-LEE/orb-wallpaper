@@ -288,5 +288,14 @@ private let toolRequest = [
 }
 
 @Test func whatCannotBeUndoneNeedsPermission() {
-    #expect(Set(DeskTool.allCases.filter(\.isSensitive)) == [.addCalendarEvent, .readFile, .writeFile, .moveToTrash, .openItem, .runCommand])
+    #expect(Set(DeskTool.allCases.filter(\.isSensitive)) == [.addCalendarEvent, .readFile, .writeFile, .moveToTrash, .openItem, .lookAtScreen, .lookThroughCamera, .runCommand])
+}
+
+@Test func picturesReachBothServices() {
+    let results = [(call: ToolCall(id: "1", name: "look_at_screen", input: [:]), result: ToolResult("화면", image: Data([1, 2, 3])))]
+    let claude = ClaudeService(model: .opus).answers(results)[0]["content"]?.array?[0]["content"]?.array
+    #expect(claude?[0]["source"]?["data"] == "AQID")
+    #expect(claude?[1]["text"] == "화면")
+    let chatGPT = ChatGPTService(model: "m").answers(results)[0]["output"]?.array
+    #expect(chatGPT?[1]["image_url"] == "data:image/jpeg;base64,AQID")
 }

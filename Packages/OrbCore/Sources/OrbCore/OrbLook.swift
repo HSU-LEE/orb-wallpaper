@@ -25,13 +25,13 @@ public struct OrbLook: Equatable, Sendable {
         case .idle:
             OrbLook(color: [0.30, 0.50, 1.00], breath: 0.05, breathSpeed: 1.2, spin: 0.12, wobble: 0.03, wobbleSpeed: 0.5)
         case .listening:
-            OrbLook(color: [0.15, 0.95, 0.90], radius: 1.05, breath: 0.02, spin: 0.15, wobble: 0.03, wobbleSpeed: 1.5, voiceWobble: 0.25)
+            OrbLook(color: [0.15, 0.95, 0.90], radius: 1.05, breath: 0.02, spin: 0.15, wobble: 0.03, wobbleSpeed: 1.5, voiceWobble: 0.16)
         case .thinking:
             OrbLook(color: [0.65, 0.40, 1.00], radius: 0.78, breath: 0.03, breathSpeed: 3, spin: 0.6, twist: 2.2, wobble: 0.08, wobbleSpeed: 1.5)
         case .working:
             OrbLook(color: [0.30, 0.95, 0.45], radius: 0.85, breath: 0.02, breathSpeed: 2, spin: 0.5, wobble: 0.03, satellites: 1)
         case .speaking:
-            OrbLook(color: [1.00, 0.50, 0.75], breath: 0.02, spin: 0.2, wobble: 0.02, ripple: 0.13)
+            OrbLook(color: [1.00, 0.50, 0.75], breath: 0.02, spin: 0.2, wobble: 0.03, wobbleSpeed: 0.8, voiceWobble: 0.07, ripple: 0.05)
         case .needsApproval:
             OrbLook(color: [1.00, 0.55, 0.10], radius: 0.95, breathSpeed: 0, wobbleSpeed: 0)
         case .error:

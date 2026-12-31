@@ -46,7 +46,8 @@ public struct ParticleField: Sendable {
             let d = seed.direction
             // 여러 방향의 물결을 겹쳐 불규칙해 보이는 일렁임을 만든다.
             let waves = (sin(d.x * 3 + wobblePhase) + sin(d.y * 4 - wobblePhase * 2) + sin(d.z * 5 + wobblePhase * 3)) / 3
-            let rings = sin(d.y * 9 - ripplePhase)
+            // 잔물결은 촘촘하고 얕게. 크고 성기면 구체가 울퉁불퉁한 덩어리로 보인다.
+            let rings = sin(d.y * 14 - ripplePhase)
             let radius = look.radius * breath * (1 - seed.depth) * (1 + wobble * waves + ripple * rings)
 
             let angle = Self.wrapped(animator.spinAngle + animator.twistAngle * Double(1 - abs(d.y)))

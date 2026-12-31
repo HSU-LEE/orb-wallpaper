@@ -69,7 +69,9 @@ func voiceMovesTheOrb(_ state: OrbState) {
     let quiet = field.particles(for: settled(state, level: 0))
     let loud = field.particles(for: settled(state, level: 1))
     let moved = zip(quiet, loud).map { distance($0.position, $1.position) }.max()!
-    #expect(moved > 0.1)
+    #expect(moved > 0.06)
+    // 그래도 구체로 보일 만큼만 움직인다.
+    #expect(moved < 0.25)
 }
 
 @Test func satellitesOnlyWhileWorking() {

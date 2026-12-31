@@ -22,9 +22,16 @@ final class Speaker {
     var level: Float { meter.level }
     var isSpeaking: Bool { reading != nil }
 
-    init() {
+    private let library: VoiceLibrary
+    private let preferences: Preferences
+
+    init(library: VoiceLibrary, preferences: Preferences) {
+        (self.library, self.preferences) = (library, preferences)
         engine.attach(player)
     }
+
+    /// 곧 말하게 될 것 같을 때 불러 첫 소리를 앞당긴다.
+    func warmUp() { if preferences.usesNaturalVoice { library.warmUp() } }
 
     func say(_ sentence: String) {
         waiting.append(sentence)
@@ -52,7 +59,9 @@ final class Speaker {
         while !waiting.isEmpty {
             // 앞 문장이 재생되는 동안 다음 문장을 미리 만들어 문장 사이가 비지 않게 한다.
             let sentence = waiting.removeFirst()
-            for await sound in SpeechMaker.sounds(for: utterance(sentence)) {
+            for await sound in await sounds(for: sentence) {
+                // 목소리가 바뀌면 소리의 모양도 바뀐다. 앞의 것이 다 나온 뒤에 바꿔야 잘리지 않는다.
+                if let format, format != sound.buffer.format { await lastSound?.value }
                 guard !Task.isCancelled, prepare(sound.buffer.format) else { return }
                 lastSound = Task { [player] in await player.scheduleBuffer(sound.buffer, completionCallbackType: .dataPlayedBack) }
                 await Task.yield() // 넣은 순서대로 재생되게 한다
@@ -90,11 +99,18 @@ final class Speaker {
         { buffer, _ in meter.measure(buffer) }
     }
 
-    private func utterance(_ sentence: String) -> AVSpeechUtterance {
+    private func sounds(for sentence: String) async -> AsyncStream<SpeechMaker.Sound> {
+        let language = String((NLLanguageRecognizer.dominantLanguage(for: sentence)?.rawValue ?? Locale.preferredLanguages.first ?? "ko").prefix(2))
+        if preferences.usesNaturalVoice, let buffer = await library.sound(for: sentence, language: language, voice: preferences.voice) {
+            return AsyncStream { output in
+                output.yield(SpeechMaker.Sound(buffer: buffer))
+                output.finish()
+            }
+        }
+        // 아직 내려받지 않았거나 모르는 언어면 Mac의 기본 목소리로 읽는다.
         let utterance = AVSpeechUtterance(string: sentence)
-        let language = NLLanguageRecognizer.dominantLanguage(for: sentence)?.rawValue ?? Locale.preferredLanguages.first ?? "ko"
-        utterance.voice = voice(for: String(language.prefix(2)))
-        return utterance
+        utterance.voice = voice(for: language)
+        return SpeechMaker.sounds(for: utterance)
     }
 
     /// 그 언어의 목소리 가운데 설치된 가장 좋은 것.

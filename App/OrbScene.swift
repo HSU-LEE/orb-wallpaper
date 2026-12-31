@@ -13,7 +13,6 @@ final class OrbScene {
 
     /// 만드는 데 시간이 걸리는 재료들. 한 번 만들어 계속 쓴다.
     struct Parts {
-        let backdrop: UnlitMaterial
         let glow: UnlitMaterial
         let dots: UnlitMaterial
     }
@@ -35,29 +34,34 @@ final class OrbScene {
             var dots = glow
             glow.color = .init(tint: .white, texture: .init(try await Textures.glow()))
             dots.color = .init(tint: .white, texture: .init(try await Textures.dots(shades: ParticleCloud.shades)))
-            return Parts(backdrop: UnlitMaterial(texture: try await Textures.backdrop()), glow: glow, dots: dots)
+            return Parts(glow: glow, dots: dots)
         }
         loading = task
         return try await task.value
     }
 
     private let field = ParticleField(count: 6000)
-    private var animator = OrbAnimator()
+    private var animator: OrbAnimator
     private var time = 0.0
 
     private let cloud: ParticleCloud
     private let glow: ModelEntity
     private var satellites: [ModelEntity] = []
 
-    init(parts: Parts) throws {
+    /// `aspect`는 화면의 가로를 세로로 나눈 값.
+    init(parts: Parts, backdrop texture: TextureResource, aspect: Float, state: OrbState) throws {
         let camera = PerspectiveCamera()
         camera.camera.fieldOfViewInDegrees = 40
         // 카메라를 조금 내리면 구체가 화면 위쪽으로 올라가 아래에 입력칸 자리가 생긴다.
         camera.position = [0, -0.3, 6]
         root.addChild(camera)
 
-        let backdrop = ModelEntity(mesh: .generatePlane(width: 40, height: 20), materials: [parts.backdrop])
-        backdrop.position.z = -6
+        // 카메라에서 12만큼 떨어진 곳에서 화면을 꼭 채우는 크기. 가장자리가 보이지 않게 조금 크게 한다.
+        let height = 2 * 12 * tan(Float.pi / 9) * 1.02
+        var paper = UnlitMaterial(applyPostProcessToneMap: false)
+        paper.color = .init(tint: .white, texture: .init(texture))
+        let backdrop = ModelEntity(mesh: .generatePlane(width: height * aspect, height: height), materials: [paper])
+        backdrop.position = [0, camera.position.y, -6]
         root.addChild(backdrop)
 
         glow = ModelEntity(mesh: .generatePlane(width: 6, height: 6), materials: [parts.glow])
@@ -71,6 +75,7 @@ final class OrbScene {
             satellites.append(satellite)
         }
 
+        animator = OrbAnimator(state: state)
         cloud = try ParticleCloud(count: field.count, material: parts.dots)
         root.addChild(cloud.entity)
         draw()

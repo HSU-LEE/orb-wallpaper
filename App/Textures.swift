@@ -1,4 +1,6 @@
-import CoreGraphics
+import AppKit
+import CoreImage
+import CoreImage.CIFilterBuiltins
 import RealityKit
 
 /// 이미지 파일 없이 코드로 만드는 텍스처들.
@@ -17,17 +19,41 @@ enum Textures {
 
     /// 구체 뒤에 깔리는 넓은 빛.
     static func glow() async throws -> TextureResource {
-        try await make(width: 256, height: 256) { x, y in
-            SIMD3(repeating: falloff(Float(x), Float(y), size: 256))
+        try await make(width: 512, height: 512) { x, y in
+            let light = falloff(Float(x), Float(y), size: 512)
+            // 어두운 곳에서 색이 층져 보이지 않도록 아주 작은 잡음을 섞는다.
+            return SIMD3(repeating: light * light * 0.6 + light * 0.4 + (light > 0 ? Float.random(in: -0.004...0.004) : 0))
         }
     }
 
-    /// 가운데가 살짝 밝은 짙은 남색 배경.
-    static func backdrop() async throws -> TextureResource {
-        try await make(width: 512, height: 512) { x, y in
-            let light = falloff(Float(x), Float(y), size: 512)
-            return SIMD3(0.015, 0.02, 0.05) + SIMD3(0.03, 0.04, 0.09) * light
+    /// 사용자의 배경화면을 흐리고 어둡게 한 것. 커튼이 원래 화면의 일부처럼 보이게 한다.
+    static func backdrop(for screen: NSScreen) async throws -> TextureResource {
+        let size = CGSize(width: 384, height: 384 * screen.frame.height / screen.frame.width)
+        let base = wallpaper(of: screen, filling: size) ?? CIImage(color: CIColor(red: 0.10, green: 0.13, blue: 0.24)).cropped(to: CGRect(origin: .zero, size: size))
+        let soft = base.clampedToExtent().applyingGaussianBlur(sigma: 26)
+            // 어떤 배경화면이든 흰 글자와 구체가 잘 보일 만큼 어둡게 하고, 색은 조금 살린다.
+            .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.25, kCIInputBrightnessKey: 0, kCIInputContrastKey: 1])
+            .applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: -2.6])
+            .applyingFilter("CIVignette", parameters: [kCIInputIntensityKey: 0.6, kCIInputRadiusKey: 2])
+            .cropped(to: CGRect(origin: .zero, size: size))
+        guard let image = CIContext().createCGImage(soft, from: soft.extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) else {
+            throw Failure.imageNotCreated
         }
+        return try await TextureResource(image: image, options: .init(semantic: .color, mipmapsMode: .none))
+    }
+
+    /// 큰 사진도 빨리 열도록 작은 크기로만 읽는다. 움직이는 배경화면처럼 읽을 수 없는 것이면 nil.
+    private static func wallpaper(of screen: NSScreen, filling size: CGSize) -> CIImage? {
+        guard let url = NSWorkspace.shared.desktopImageURL(for: screen), let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let small = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 800,
+                  kCGImageSourceCreateThumbnailWithTransform: true,
+              ] as CFDictionary)
+        else { return nil }
+        let image = CIImage(cgImage: small)
+        let scale = max(size.width / image.extent.width, size.height / image.extent.height)
+        return image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+            .transformed(by: CGAffineTransform(translationX: (size.width - image.extent.width * scale) / 2, y: (size.height - image.extent.height * scale) / 2))
     }
 
     /// 가운데 1, 가장자리 0.

@@ -41,11 +41,15 @@ public struct ChatGPTService: Service {
     public func makeReader() -> any ReplyReading { ChatGPTReader() }
 
     public func answers(_ results: [(call: ToolCall, result: ToolResult)]) -> [JSONValue] {
-        results.map { call, result in
-            [
-                "type": "function_call_output", "call_id": .string(call.id),
-                "output": .string(result.isError ? "오류: \(result.text)" : result.text),
-            ]
+        results.map { call, result -> JSONValue in
+            let text = result.isError ? "오류: \(result.text)" : result.text
+            let output: JSONValue = result.image.map { image in
+                [
+                    ["type": "input_text", "text": .string(text)],
+                    ["type": "input_image", "image_url": .string("data:image/jpeg;base64,\(image.base64EncodedString())")],
+                ]
+            } ?? .string(text)
+            return ["type": "function_call_output", "call_id": .string(call.id), "output": output]
         }
     }
 
