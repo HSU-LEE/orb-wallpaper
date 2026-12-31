@@ -9,7 +9,8 @@ enum Textures {
         let cell = 64
         return try await make(width: cell * shades, height: cell) { x, y in
             let shade = Float(x / cell + 1) / Float(shades)
-            let light = shade * falloff(Float(x % cell), Float(y), size: Float(cell))
+            // 가운데를 넓게 꽉 채워 또렷한 점으로 만들고, 가장자리만 흐리게 한다.
+            let light = shade * min(1, 3 * falloff(Float(x % cell), Float(y), size: Float(cell)))
             return SIMD3(repeating: light)
         }
     }

@@ -3,7 +3,7 @@ import OrbCore
 import RealityKit
 
 /// 입자마다 작은 사각형 하나씩, 전부 메시 하나로 묶어 그린다.
-/// 입자를 엔티티 4,000개로 만들면 느리지만 메시 하나는 한 번에 그려진다.
+/// 입자를 엔티티 6,000개로 만들면 느리지만 메시 하나는 한 번에 그려진다.
 @MainActor
 final class ParticleCloud {
     /// 점 텍스처에 들어 있는 밝기 단계의 수.
@@ -54,7 +54,7 @@ final class ParticleCloud {
         mesh.withUnsafeMutableBytes(bufferIndex: 0) { buffer in
             let vertices = buffer.bindMemory(to: Vertex.self)
             for (index, particle) in particles.prefix(count).enumerated() {
-                let size = 0.012 + 0.016 * particle.brightness
+                let size = 0.008 + 0.014 * particle.brightness
                 let shade = Float(min(Int(particle.brightness * Float(Self.shades)), Self.shades - 1))
                 for corner in 0..<4 {
                     // 0: 왼쪽 아래, 1: 오른쪽 아래, 2: 왼쪽 위, 3: 오른쪽 위

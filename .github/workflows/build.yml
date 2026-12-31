@@ -18,11 +18,13 @@ jobs:
       - name: Screenshot every state
         run: |
           mkdir shots
+          touch ~/Desktop/icon-check.txt  # 아이콘이 구체에 가려지지 않는지 본다
           for state in idle listening thinking working speaking needsApproval error; do
             build/Build/Products/Release/OrbWallpaper.app/Contents/MacOS/OrbWallpaper -OrbState $state 2>"shots/$state.log" &
             sleep 6
             kill -0 $! || { cat "shots/$state.log"; exit 1; }
             screencapture -x "shots/$state.png"
+            echo "$state CPU $(ps -o %cpu= -p $!)%"
             kill $!
           done
       - uses: actions/upload-artifact@v4

@@ -8,7 +8,7 @@ final class OrbScene {
     let root = Entity()
     var updates: EventSubscription?
 
-    private let field = ParticleField(count: 4000)
+    private let field = ParticleField(count: 6000)
     private var animator = OrbAnimator()
     private var time = 0.0
 
@@ -32,6 +32,7 @@ final class OrbScene {
         // 빛은 더하기 합성으로 그린다. 겹칠수록 밝아지고, 그리는 순서가 달라도 결과가 같다.
         var additive = UnlitMaterial.Program.Descriptor()
         additive.blendMode = .add
+        additive.applyPostProcessToneMap = false
         var light = UnlitMaterial(program: await UnlitMaterial.Program(descriptor: additive))
         light.writesDepth = false
 
@@ -41,7 +42,8 @@ final class OrbScene {
         root.addChild(glow)
 
         for _ in 0..<3 {
-            let satellite = ModelEntity(mesh: .generateSphere(radius: 0.07), materials: [UnlitMaterial(color: .white)])
+            let satellite = ModelEntity(mesh: .generateSphere(radius: 0.03), materials: [UnlitMaterial(color: .white)])
+            satellite.addChild(ModelEntity(mesh: .generatePlane(width: 0.6, height: 0.6), materials: [light]))
             root.addChild(satellite)
             satellites.append(satellite)
         }
@@ -66,12 +68,13 @@ final class OrbScene {
     private func draw() {
         let color = animator.look.color
         cloud?.show(field.particles(for: animator), color: NSColor(color))
-        glow.setTint(NSColor(color * 0.35))
+        glow.setTint(NSColor(color * 0.45))
         for (entity, satellite) in zip(satellites, animator.satellites(count: satellites.count)) {
             entity.position = satellite.position
             entity.scale = .one * max(satellite.scale, 0.001)
             entity.isEnabled = satellite.scale > 0.01
-            entity.setTint(NSColor(color * 0.5 + 0.5))
+            entity.setTint(NSColor(color * 0.3 + 0.7))
+            (entity.children.first as? ModelEntity)?.setTint(NSColor(color))
         }
     }
 }
