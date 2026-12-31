@@ -22,6 +22,9 @@ final class OrbScene {
 
     /// 앱을 켤 때 미리 불러 두면 커튼을 처음 열 때 기다리지 않는다.
     static func parts() async throws -> Parts {
+        // RealityKit 엔진은 처음 쓰일 때 켜지는데, 메인 스레드가 아니면 앱이 강제로 종료된다.
+        // 아래의 Program은 다른 스레드에서 만들어지므로 그 전에 여기서 메시를 하나 만들어 엔진을 켠다.
+        _ = MeshResource.generatePlane(width: 1, height: 1)
         let task = loading ?? Task {
             // 빛은 더하기 합성으로 그린다. 겹칠수록 밝아지고, 그리는 순서가 달라도 결과가 같다.
             var additive = UnlitMaterial.Program.Descriptor()
