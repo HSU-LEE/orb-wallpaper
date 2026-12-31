@@ -56,11 +56,11 @@ final class OrbScene {
         draw()
     }
 
-    func advance(by seconds: Float, state: OrbState) {
+    /// `level`이 nil이면 가짜 목소리로 움직인다(미리 보기).
+    func advance(by seconds: Float, state: OrbState, level: Float?) {
         time += Double(seconds)
         animator.state = state
-        // 3단계에서 진짜 마이크와 음성 합성의 소리 크기로 바꾼다.
-        animator.level = state == .listening || state == .speaking ? DemoVoice.level(at: time) : 0
+        animator.level = level ?? DemoVoice.level(at: time)
         animator.advance(by: seconds)
         draw()
     }

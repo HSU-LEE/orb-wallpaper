@@ -14,19 +14,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift test --package-path Packages/OrbCore
-      - run: xcodebuild -project OrbWallpaper.xcodeproj -scheme OrbWallpaper -configuration Release -derivedDataPath build -quiet build
-      - name: Screenshot every state
+      - run: swift test --package-path Packages/ClaudeChat
+      # 확인용 실행 방법(App/Rehearsal.swift)은 Debug 빌드에만 있다.
+      - run: xcodebuild -project OrbWallpaper.xcodeproj -scheme OrbWallpaper -configuration Debug -derivedDataPath build -quiet build
+      - name: Screenshots
         run: |
           mkdir shots
-          touch ~/Desktop/icon-check.txt  # 아이콘이 구체에 가려지지 않는지 본다
-          for state in idle listening thinking working speaking needsApproval error; do
-            build/Build/Products/Release/OrbWallpaper.app/Contents/MacOS/OrbWallpaper -OrbState $state 2>"shots/$state.log" &
-            sleep 6
-            kill -0 $! || { cat "shots/$state.log"; exit 1; }
-            screencapture -x "shots/$state.png"
-            echo "$state CPU $(ps -o %cpu= -p $!)%"
+          app=build/Build/Products/Debug/OrbWallpaper.app/Contents/MacOS/OrbWallpaper
+          shot() { # 이름, 기다릴 시간, 실행 인자
+            name=$1; wait=$2; shift 2
+            "$app" "$@" >"shots/$name.log" 2>&1 &
+            sleep "$wait"
+            kill -0 $! || { cat "shots/$name.log"; exit 1; }
+            screencapture -x "shots/$name.png"
             kill $!
-          done
+          }
+          shot settings 5 -OrbRehearse settings
+          grep -E 'paste|keychain' shots/settings.log
+          shot reply 7 -OrbRehearse reply
+          shot badkey 7 -OrbRehearse badkey
+          shot working 5 -OrbPreview working
       - uses: actions/upload-artifact@v4
         if: always()
         with:

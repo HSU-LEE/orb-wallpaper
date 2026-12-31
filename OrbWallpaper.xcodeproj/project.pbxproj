@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0B0000000000000000000001 /* OrbCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0B0000000000000000000002 /* OrbCore */; };
+		0B0000000000000000000013 /* ClaudeChat in Frameworks */ = {isa = PBXBuildFile; productRef = 0B0000000000000000000014 /* ClaudeChat */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -24,6 +25,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				0B0000000000000000000001 /* OrbCore in Frameworks */,
+				0B0000000000000000000013 /* ClaudeChat in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -67,6 +69,7 @@
 			name = OrbWallpaper;
 			packageProductDependencies = (
 				0B0000000000000000000002 /* OrbCore */,
+				0B0000000000000000000014 /* ClaudeChat */,
 			);
 			productName = OrbWallpaper;
 			productReference = 0B0000000000000000000003 /* OrbWallpaper.app */;
@@ -94,6 +97,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				0B000000000000000000000E /* XCLocalSwiftPackageReference "Packages/OrbCore" */,
+				0B0000000000000000000015 /* XCLocalSwiftPackageReference "Packages/ClaudeChat" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 0B0000000000000000000007 /* Products */;
@@ -212,12 +216,20 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/OrbCore;
 		};
+		0B0000000000000000000015 /* XCLocalSwiftPackageReference "Packages/ClaudeChat" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/ClaudeChat;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		0B0000000000000000000002 /* OrbCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = OrbCore;
+		};
+		0B0000000000000000000014 /* ClaudeChat */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ClaudeChat;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

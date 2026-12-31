@@ -2,15 +2,10 @@ import Foundation
 import Observation
 import OrbCore
 
-/// 메뉴와 3D 장면이 함께 보는 앱의 상태.
+/// 3D 장면을 보는 방법에 관한 설정. 대화와는 관계없다.
 @MainActor @Observable
 final class OrbModel {
-    var state: OrbState
+    /// 메뉴에서 고른 미리 보기. nil이면 비서의 실제 상태를 보여 준다.
+    var preview: OrbState?
     var isPaused = false
-
-    init() {
-        // 실행 인자로 첫 상태를 정할 수 있다: -OrbState thinking
-        let requested = UserDefaults.standard.string(forKey: "OrbState")
-        state = requested.flatMap(OrbState.init) ?? .idle
-    }
 }

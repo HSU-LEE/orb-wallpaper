@@ -7,7 +7,7 @@ struct OrbWallpaperApp: App {
 
     var body: some Scene {
         MenuBarExtra("오브", systemImage: "circle.hexagongrid.fill") {
-            OrbMenu(model: delegate.model)
+            OrbMenu(model: delegate.model, app: delegate)
         }
     }
 }
@@ -15,36 +15,82 @@ struct OrbWallpaperApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = OrbModel()
-    private var window: WallpaperWindow?
+    let preferences = Preferences()
+    private(set) lazy var assistant = makeAssistant()
+
+    private var wallpaper: WallpaperWindow?
+    private var hotKey: HotKey?
+    private lazy var askPanel = AskPanel(
+        content: AskView(assistant: assistant, openSettings: { [weak self] in self?.openSettings() })
+    )
+    private lazy var settingsWindow: NSWindow = {
+        let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(preferences: preferences)))
+        window.title = "오브 설정"
+        window.styleMask = [.titled, .closable]
+        window.isReleasedWhenClosed = false
+        window.center()
+        return window
+    }()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let window = WallpaperWindow(content: OrbView(model: model))
-        window.fillMainScreen()
-        window.orderFront(nil)
-        self.window = window
+        let wallpaper = WallpaperWindow(content: OrbView(model: model, assistant: assistant))
+        wallpaper.fillMainScreen()
+        wallpaper.orderFront(nil)
+        self.wallpaper = wallpaper
 
         NotificationCenter.default.addObserver(
             self, selector: #selector(screensChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil
         )
+
+        hotKey = HotKey { [weak self] in self?.askOrSetUp() }
+        if hotKey == nil { NSLog("단축키 \(HotKey.title)를 다른 앱이 쓰고 있어 등록하지 못했습니다.") }
+
+        #if DEBUG
+        Rehearsal.run(on: self)
+        #endif
     }
+
+    /// 입력창을 열거나 닫는다. 아직 키가 없으면 설정부터 연다.
+    func askOrSetUp() {
+        if preferences.key == nil && assistant.question.isEmpty { openSettings() } else { askPanel.toggle() }
+    }
+
+    func openSettings() {
+        askPanel.orderOut(nil)
+        NSApp.activate()
+        settingsWindow.makeKeyAndOrderFront(nil)
+    }
+
+    func showAskPanel() { askPanel.toggle() }
 
     /// 해상도가 바뀌거나 모니터를 꽂고 뺐을 때.
     @objc private func screensChanged() {
-        window?.fillMainScreen()
+        wallpaper?.fillMainScreen()
+    }
+
+    private func makeAssistant() -> Assistant {
+        #if DEBUG
+        if let rehearsed = Rehearsal.assistant(preferences) { return rehearsed }
+        #endif
+        return Assistant(preferences: preferences)
     }
 }
 
 private struct OrbMenu: View {
     @Bindable var model: OrbModel
+    let app: AppDelegate
 
     var body: some View {
-        Picker("상태", selection: $model.state) {
-            ForEach(OrbState.allCases, id: \.self) { Text($0.title).tag($0) }
-        }
-        .pickerStyle(.inline)
+        Button("물어보기 (\(HotKey.title))", action: app.askOrSetUp)
+        Button("설정...", action: app.openSettings)
         Divider()
+        Picker("상태 미리 보기", selection: $model.preview) {
+            Text("끄기").tag(OrbState?.none)
+            ForEach(OrbState.allCases, id: \.self) { Text($0.title).tag(OrbState?.some($0)) }
+        }
         Toggle("일시정지", isOn: $model.isPaused)
+        Divider()
         Button("오브 종료") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }
