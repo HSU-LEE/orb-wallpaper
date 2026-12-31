@@ -42,18 +42,31 @@ final class HotKey {
     }
 
     private func pressed() {
+        waiting?.cancel()
         waiting = Task {
             // 짧게 누른 것인지 잠깐 두고 본다. 길면 말의 첫머리를 놓치고, 짧으면 글로 물으려다 마이크가 켜진다.
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
             isHolding = true
             actions.holdBegan()
+            // 키를 놓았다는 신호를 놓치면 마이크가 켜진 채로 남는다. 키가 정말 눌려 있는지 직접 확인하고,
+            // 어떤 경우에도 1분이 지나면 끝낸다.
+            for _ in 0..<600 {
+                try? await Task.sleep(for: .milliseconds(100))
+                if Task.isCancelled { return }
+                if !CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(kVK_ANSI_O)) { break }
+            }
+            released()
         }
     }
 
     private func released() {
-        waiting?.cancel()
-        if isHolding { actions.holdEnded() } else { actions.tap() }
+        // 신호와 직접 확인이 둘 다 알아챌 수 있으므로 먼저 온 것만 받는다.
+        guard let waiting else { return }
+        waiting.cancel()
+        self.waiting = nil
+        let wasHolding = isHolding
         isHolding = false
+        if wasHolding { actions.holdEnded() } else { actions.tap() }
     }
 }

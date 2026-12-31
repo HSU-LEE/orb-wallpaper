@@ -20,6 +20,8 @@ final class Assistant {
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private let connect: () throws(ChatError) -> Connection
     @ObservationIgnored private let tools = DeskTools()
+    /// 허락을 물을 때. 커튼이 닫혀 있으면 열어야 한다.
+    @ObservationIgnored var onApproval: () -> Void = {}
     @ObservationIgnored private var answering: CheckedContinuation<Bool, Never>?
     @ObservationIgnored private let listener: any Hearing
     @ObservationIgnored private let speaker = Speaker()
@@ -180,6 +182,7 @@ final class Assistant {
         guard turn == self.turn else { return false }
         self.approval = approval
         state = .needsApproval
+        onApproval()
         if aloud { speaker.say(approval.question) }
         let isAllowed = await withCheckedContinuation { answering = $0 }
         if turn == self.turn, isAllowed { state = .working }

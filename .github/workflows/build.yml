@@ -55,8 +55,7 @@ jobs:
           for i in $(seq 40); do grep -q '읽기 끝' shots/wait.log && break; sleep 1; done; screencapture -x shots/8-read.png
           keys 'key code 53'; sleep 2; screencapture -x shots/9-escaped.png; cpu closed-again
           kill $app_pid
-          grep -E '첫 소리|읽기' shots/wait.log || echo "NO SPEECH"
-          shot microphone 5 -OrbRehearse microphone
+          grep -E '첫 소리|읽기' shots/wait.log && grep -q '읽기 끝' shots/wait.log
           "$app" -OrbRehearse tools >shots/tools.log 2>&1 & app_pid=$!
           sleep 8; screencapture -x shots/a1-approval.png
           keys 'click button "안 할래요" of window 1 of process "OrbWallpaper"' || true
@@ -70,6 +69,7 @@ jobs:
           curl -s "http://127.0.0.1:$port/auth/callback?error=access_denied&state=$state" | grep -o '로그인[^<]*'
           sleep 1; screencapture -x shots/b2-declined.png; kill $app_pid
           shot badkey 7 -OrbRehearse badkey
+          shot microphone 5 -OrbRehearse microphone
       - name: Crash location
         if: failure()
         run: |

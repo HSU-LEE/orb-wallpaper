@@ -54,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // 돌려보낸 뒤에도 목소리만 계속 나오면 당황스럽다.
         curtain.onDismiss = { [assistant] in assistant.stop() }
+        assistant.onApproval = { [curtain] in curtain.summon() }
 
         hotKey = HotKey(HotKey.Actions(
             tap: { [weak self] in self?.askOrSetUp() },
