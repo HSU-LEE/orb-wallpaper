@@ -26,15 +26,17 @@ final class AskPanel: NSPanel {
     func toggle() {
         if isVisible && isKeyWindow { return orderOut(nil) }
         if !isVisible, let screen = NSScreen.main {
-            layoutIfNeeded()
+            // 구체와 자막을 가리지 않도록 위쪽에 띄운다. 답이 길어지면 아래로 늘어난다.
             let area = screen.visibleFrame
-            setFrameTopLeftPoint(NSPoint(x: area.midX - frame.width / 2, y: area.minY + area.height * 0.4))
+            setFrameTopLeftPoint(NSPoint(x: area.midX - AskView.width / 2, y: area.maxY - area.height * 0.04))
         }
         makeKeyAndOrderFront(nil)
     }
 }
 
 struct AskView: View {
+    static let width: CGFloat = 560
+
     let assistant: Assistant
     let openSettings: () -> Void
 
@@ -78,7 +80,7 @@ struct AskView: View {
             }
         }
         .padding(16)
-        .frame(width: 560)
+        .frame(width: Self.width)
         .background(.regularMaterial, in: .rect(cornerRadius: 16))
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
             if note.object is AskPanel { isFocused = true }

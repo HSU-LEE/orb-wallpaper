@@ -31,7 +31,7 @@ public struct OrbLook: Equatable, Sendable {
         case .working:
             OrbLook(color: [0.30, 0.95, 0.45], radius: 0.85, breath: 0.02, breathSpeed: 2, spin: 0.5, wobble: 0.03, satellites: 1)
         case .speaking:
-            OrbLook(color: [1.00, 0.50, 0.75], breath: 0.02, spin: 0.2, wobble: 0.02, ripple: 0.16)
+            OrbLook(color: [1.00, 0.50, 0.75], breath: 0.02, spin: 0.2, wobble: 0.02, ripple: 0.13)
         case .needsApproval:
             OrbLook(color: [1.00, 0.55, 0.10], radius: 0.95, breathSpeed: 0, wobbleSpeed: 0)
         case .error:

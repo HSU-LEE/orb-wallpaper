@@ -19,7 +19,7 @@ final class Assistant {
     @ObservationIgnored private let makeTransport: (String) -> any ChatTransport
     @ObservationIgnored private var conversation = Conversation()
     @ObservationIgnored private var asking: Task<Void, Never>?
-    @ObservationIgnored private var hidingCaption: Task<Void, Never>?
+    @ObservationIgnored private var settling: Task<Void, Never>?
 
     init(preferences: Preferences, makeTransport: @escaping (String) -> any ChatTransport = AnthropicTransport.init) {
         self.preferences = preferences
@@ -31,15 +31,15 @@ final class Assistant {
     func ask(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isBusy else { return }
-        hidingCaption?.cancel()
+        settling?.cancel()
         question = text
         answer = ""
         problem = nil
         showsCaption = true
 
-        guard let key = preferences.key else { return fail(.noKey) }
+        guard let key = preferences.key else { return refuse(.noKey) }
         guard preferences.spentThisMonth < preferences.monthlyLimit else {
-            return fail(.limitReached(dollars: preferences.monthlyLimit))
+            return refuse(.limitReached(dollars: preferences.monthlyLimit))
         }
 
         state = .thinking
@@ -54,7 +54,7 @@ final class Assistant {
             } catch {
                 fail(error as? ChatError ?? .other(error.localizedDescription))
             }
-            hideCaptionLater()
+            settleLater()
         }
     }
 
@@ -65,6 +65,7 @@ final class Assistant {
 
     func startOver() {
         guard !isBusy else { return }
+        settling?.cancel()
         conversation = Conversation()
         (question, answer, problem) = ("", "", nil)
         showsCaption = false
@@ -93,10 +94,19 @@ final class Assistant {
         state = .error
     }
 
-    private func hideCaptionLater() {
-        hidingCaption = Task {
+    /// 보내지도 않고 끝난 질문.
+    private func refuse(_ error: ChatError) {
+        fail(error)
+        settleLater()
+    }
+
+    /// 답이나 오류를 잠시 보여 준 뒤 바탕화면을 평소 모습으로 돌린다. 입력창에는 그대로 남는다.
+    private func settleLater() {
+        settling = Task {
             try? await Task.sleep(for: .seconds(20))
-            if !Task.isCancelled { showsCaption = false }
+            guard !Task.isCancelled else { return }
+            showsCaption = false
+            state = .idle
         }
     }
 }

@@ -11,7 +11,19 @@ import OrbCore
 /// - `-OrbRehearse settings`: 설정 창을 띄운다.
 @MainActor
 enum Rehearsal {
-    private static var scene: String? { UserDefaults.standard.string(forKey: "OrbRehearse") }
+    private static let scene = UserDefaults.standard.string(forKey: "OrbRehearse")
+    private static let preview = UserDefaults.standard.string(forKey: "OrbPreview").flatMap(OrbState.init)
+
+    static var isOn: Bool { scene != nil || preview != nil }
+
+    /// 진짜 키와 사용액을 건드리지 않도록 저장하는 곳을 따로 쓴다.
+    private static let keyStore = KeyStore(service: "dev.orb-wallpaper.OrbWallpaper.rehearsal")
+
+    static func preferences() -> Preferences {
+        _ = keyStore.delete()
+        UserDefaults.standard.removePersistentDomain(forName: "orb-rehearsal")
+        return Preferences(defaults: UserDefaults(suiteName: "orb-rehearsal")!, keyStore: keyStore)
+    }
 
     static func assistant(_ preferences: Preferences) -> Assistant? {
         switch scene {
@@ -27,7 +39,7 @@ enum Rehearsal {
     }
 
     static func run(on app: AppDelegate) {
-        app.model.preview = UserDefaults.standard.string(forKey: "OrbPreview").flatMap(OrbState.init)
+        app.model.preview = preview
         switch scene {
         case "reply", "badkey":
             app.showAskPanel()
@@ -37,7 +49,9 @@ enum Rehearsal {
             let menus = NSApp.mainMenu?.items.compactMap(\.submenu) ?? []
             let canPaste = menus.flatMap(\.items).contains { $0.action == #selector(NSText.paste(_:)) }
             print("paste shortcut: \(canPaste)")
-            print("keychain round trip: \(app.preferences.saveKey("x") == nil && KeyStore.load() == "x" && app.preferences.deleteKey() == nil && KeyStore.load() == nil)")
+            let saved = app.preferences.saveKey("x") == nil && keyStore.load() == "x"
+            let deleted = app.preferences.deleteKey() == nil && keyStore.load() == nil
+            print("keychain round trip: \(saved && deleted)")
             fflush(stdout)
             app.openSettings()
         default:

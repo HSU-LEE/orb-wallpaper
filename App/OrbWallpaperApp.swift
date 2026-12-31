@@ -15,7 +15,7 @@ struct OrbWallpaperApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = OrbModel()
-    let preferences = Preferences()
+    let preferences = makePreferences()
     private(set) lazy var assistant = makeAssistant()
 
     private var wallpaper: WallpaperWindow?
@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.title = "오브 설정"
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
+        window.setContentSize(SettingsView.size)
         window.center()
         return window
     }()
@@ -47,8 +48,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if hotKey == nil { NSLog("단축키 \(HotKey.title)를 다른 앱이 쓰고 있어 등록하지 못했습니다.") }
 
         #if DEBUG
-        Rehearsal.run(on: self)
+        if Rehearsal.isOn { return Rehearsal.run(on: self) }
         #endif
+        // 처음 켰을 때 키를 넣을 곳과 개인정보 안내를 보여 준다.
+        if preferences.key == nil { openSettings() }
     }
 
     /// 입력창을 열거나 닫는다. 아직 키가 없으면 설정부터 연다.
@@ -67,6 +70,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 해상도가 바뀌거나 모니터를 꽂고 뺐을 때.
     @objc private func screensChanged() {
         wallpaper?.fillMainScreen()
+    }
+
+    private static func makePreferences() -> Preferences {
+        #if DEBUG
+        if Rehearsal.isOn { return Rehearsal.preferences() }
+        #endif
+        return Preferences()
     }
 
     private func makeAssistant() -> Assistant {

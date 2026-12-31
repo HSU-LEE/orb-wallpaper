@@ -2,6 +2,8 @@ import ClaudeChat
 import SwiftUI
 
 struct SettingsView: View {
+    static let size = CGSize(width: 460, height: 560)
+
     @Bindable var preferences: Preferences
 
     @State private var newKey = ""
@@ -51,7 +53,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 560)
+        .frame(width: Self.size.width, height: Self.size.height)
     }
 
     private var trimmedKey: String { newKey.trimmingCharacters(in: .whitespacesAndNewlines) }

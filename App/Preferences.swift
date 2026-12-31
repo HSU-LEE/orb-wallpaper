@@ -18,13 +18,16 @@ final class Preferences {
     /// 키체인을 매번 열지 않도록 한 번 읽어 들고 있는다.
     private(set) var key: String?
 
-    @ObservationIgnored private let defaults = UserDefaults.standard
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let keyStore: KeyStore
 
-    init() {
+    init(defaults: UserDefaults = .standard, keyStore: KeyStore = KeyStore()) {
+        self.defaults = defaults
+        self.keyStore = keyStore
         model = defaults.string(forKey: "model").flatMap(ClaudeModel.init) ?? .opus
         monthlyLimit = defaults.object(forKey: "monthlyLimit") as? Double ?? 5
         spending = defaults.data(forKey: "spending").flatMap { try? JSONDecoder().decode(Spending.self, from: $0) } ?? Spending()
-        key = KeyStore.load()
+        key = keyStore.load()
     }
 
     var spentThisMonth: Double { spending.dollars(at: .now) }
@@ -33,13 +36,13 @@ final class Preferences {
 
     /// 성공하면 nil, 실패하면 이유.
     func saveKey(_ newKey: String) -> String? {
-        let problem = KeyStore.save(newKey)
+        let problem = keyStore.save(newKey)
         if problem == nil { key = newKey }
         return problem
     }
 
     func deleteKey() -> String? {
-        let problem = KeyStore.delete()
+        let problem = keyStore.delete()
         if problem == nil { key = nil }
         return problem
     }

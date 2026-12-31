@@ -17,6 +17,7 @@ jobs:
       - run: swift test --package-path Packages/ClaudeChat
       # 확인용 실행 방법(App/Rehearsal.swift)은 Debug 빌드에만 있다.
       - run: xcodebuild -project OrbWallpaper.xcodeproj -scheme OrbWallpaper -configuration Debug -derivedDataPath build -quiet build
+      - run: xcodebuild -project OrbWallpaper.xcodeproj -scheme OrbWallpaper -configuration Release -derivedDataPath build -quiet build
       - name: Screenshots
         run: |
           mkdir shots
@@ -29,6 +30,7 @@ jobs:
             screencapture -x "shots/$name.png"
             kill $!
           }
+          touch ~/Desktop/icon-check.txt
           shot settings 5 -OrbRehearse settings
           grep -E 'paste|keychain' shots/settings.log
           shot reply 7 -OrbRehearse reply
