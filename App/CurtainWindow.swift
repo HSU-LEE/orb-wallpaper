@@ -66,7 +66,6 @@ final class CurtainWindow: NSPanel {
     // MARK: 열고 닫기
 
     func open() { settle(open: true) }
-    func close() { settle(open: false) }
 
     /// 다른 앱 창들 앞으로 나와 입력을 받는다. 이미 입력받는 중이면 돌아간다.
     func toggleSummon() {
