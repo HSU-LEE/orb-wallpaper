@@ -37,7 +37,7 @@ final class AskBarWindow: NSPanel {
 
     /// 구체 아래, Dock 위의 빈자리를 차지한다.
     func place(on screen: NSScreen) {
-        let bottom = screen.visibleFrame.minY + 24
+        let bottom = screen.visibleFrame.minY + 8
         let orbBottom = screen.frame.minY + screen.frame.height * OrbScene.bottomShare
         let width = min(Self.width, screen.frame.width - 40)
         setFrame(

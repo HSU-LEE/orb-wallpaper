@@ -22,7 +22,8 @@ struct AskBar: View {
             bar
         }
         .padding(.horizontal, 24)
-        .padding(.bottom, 16) // 입력칸의 빛이 잘리지 않을 만큼
+        .padding(.bottom, 32) // 입력칸의 빛이 잘리지 않을 만큼
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .environment(\.colorScheme, .dark)
         .animation(.easeInOut(duration: 0.4), value: assistant.state)
         .animation(.easeOut(duration: 0.25), value: focus.isActive)

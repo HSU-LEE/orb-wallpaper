@@ -34,6 +34,7 @@ jobs:
           shot settings 5 -OrbRehearse settings
           grep -E 'paste|keychain' shots/settings.log
           keys() { osascript -e "tell application \"System Events\" to $1"; }
+          click() { osascript -l JavaScript -e "ObjC.import('CoreGraphics'); for (const type of [1, 2]) { \$.CGEventPost(0, \$.CGEventCreateMouseEvent(null, type, {x: $1, y: $2}, 0)); delay(0.1) }"; }
           open ~/Desktop && sleep 2 # 앱 창 하나가 바탕화면을 가린 상황
           "$app" -OrbRehearse wait >shots/wait.log 2>&1 &
           sleep 4; screencapture -x shots/1-rest.png
@@ -41,7 +42,7 @@ jobs:
           keys 'keystroke "why is the sky blue"'; sleep 1; screencapture -x shots/2-typing.png
           keys 'key code 36'; sleep 6; screencapture -x shots/3-answer.png
           keys 'key code 53'; sleep 1; screencapture -x shots/4-escaped.png
-          keys 'click at {460, 642}'; sleep 1; keys 'keystroke "clicked"'; sleep 1; screencapture -x shots/5-clicked.png
+          click 460 642; sleep 1; keys 'keystroke "clicked"'; sleep 1; screencapture -x shots/5-clicked.png
           kill $!
           shot badkey 7 -OrbRehearse badkey
       - uses: actions/upload-artifact@v4
