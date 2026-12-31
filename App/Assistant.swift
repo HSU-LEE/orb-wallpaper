@@ -12,9 +12,15 @@ final class Assistant {
     private(set) var question = ""
     private(set) var answer = ""
     private(set) var problem: String?
+    /// 지금 쓰는 도구.
+    private(set) var activity: String?
+    /// 사용자의 대답을 기다리는 일.
+    private(set) var approval: Approval?
 
     @ObservationIgnored private let preferences: Preferences
-    @ObservationIgnored private let makeTransport: (String) -> any ChatTransport
+    @ObservationIgnored private let connect: () throws(ChatError) -> Connection
+    @ObservationIgnored private let tools = DeskTools()
+    @ObservationIgnored private var answering: CheckedContinuation<Bool, Never>?
     @ObservationIgnored private let listener: any Hearing
     @ObservationIgnored private let speaker = Speaker()
     @ObservationIgnored private var conversation = Conversation()
@@ -28,11 +34,11 @@ final class Assistant {
 
     init(
         preferences: Preferences, listener: (any Hearing)? = nil,
-        makeTransport: @escaping (String) -> any ChatTransport = AnthropicTransport.init
+        connect: @escaping () throws(ChatError) -> Connection
     ) {
         self.preferences = preferences
         self.listener = listener ?? Listener()
-        self.makeTransport = makeTransport
+        self.connect = connect
         speaker.onFinish = { [weak self] in
             // 읽을 것은 다 읽었지만 답이 더 오는 중일 수 있다.
             guard let self, work == nil, state == .speaking else { return }
@@ -48,7 +54,15 @@ final class Assistant {
         }
     }
 
-    var isBusy: Bool { state == .listening || state == .thinking || state == .speaking }
+    /// 어느 서비스에 어떤 길로 물을지.
+    struct Connection {
+        let service: any Service
+        let transport: any ChatTransport
+        /// 쓴 만큼 돈이 나가서 월 한도를 지켜야 하는지.
+        let isMetered: Bool
+    }
+
+    var isBusy: Bool { state != .idle && state != .error }
 
     // MARK: 말로 묻기
 
@@ -94,16 +108,19 @@ final class Assistant {
         question = text
         answer = ""
 
-        guard let key = preferences.key else { return fail(ChatError.noKey.message) }
-        guard preferences.spentThisMonth < preferences.monthlyLimit else {
+        let connection: Connection
+        do { connection = try connect() } catch { return fail(error.message) }
+        guard !connection.isMetered || preferences.spentThisMonth < preferences.monthlyLimit else {
             return fail(ChatError.limitReached(dollars: preferences.monthlyLimit).message)
         }
 
         let readsAloud = aloud || preferences.readsTypedAnswers
-        work = Task { [conversation, model = preferences.model, transport = makeTransport(key)] in
+        work = Task { [conversation] in
             do {
-                try await conversation.ask(text, model: model, now: .now, via: transport) { event in
+                try await conversation.ask(text, now: .now, of: connection.service, via: connection.transport) { event in
                     await self.receive(event, turn: turn, aloud: readsAloud)
+                } runTool: { call in
+                    await self.use(call, turn: turn, aloud: readsAloud)
                 }
                 guard turn == self.turn else { return }
                 work = nil
@@ -121,11 +138,58 @@ final class Assistant {
     private func receive(_ event: Conversation.Event, turn: Int, aloud: Bool) {
         // 멈춘 질문이라도 이미 쓴 돈은 센다.
         if case .cost(let dollars) = event { preferences.spend(dollars) }
-        guard turn == self.turn, case .text(let piece) = event else { return }
+        guard turn == self.turn else { return }
+        if event == .searchingWeb { startUsing("웹을 찾아보는 중", aloud: aloud) }
+        guard case .text(let piece) = event else { return }
+        activity = nil
         answer += piece
         state = .speaking
         typingLevel = 1
         if aloud { sentences.add(piece).forEach(speaker.say) }
+    }
+
+    // MARK: 도구
+
+    private func use(_ call: ToolCall, turn: Int, aloud: Bool) async -> ToolResult {
+        guard turn == self.turn else { return ToolResult("멈췄다.", isError: true) }
+        startUsing(DeskTool(rawValue: call.name)?.activity ?? "일하는 중", aloud: aloud)
+        let result = await tools.run(call) { approval in
+            await self.ask(for: approval, turn: turn, aloud: aloud)
+        }
+        #if DEBUG
+        NSLog("도구 %@: %@", call.name, result.text)
+        #endif
+        if turn == self.turn {
+            activity = nil
+            state = .thinking
+        }
+        return result
+    }
+
+    private func startUsing(_ title: String, aloud: Bool) {
+        activity = title
+        state = .working
+        // 도구를 쓰기 전에 한 말과 쓴 뒤에 할 말을 나눈다.
+        if !answer.isEmpty, !answer.hasSuffix("\n") {
+            answer += "\n"
+            if aloud { sentences.add("\n").forEach(speaker.say) }
+        }
+    }
+
+    private func ask(for approval: Approval, turn: Int, aloud: Bool) async -> Bool {
+        guard turn == self.turn else { return false }
+        self.approval = approval
+        state = .needsApproval
+        if aloud { speaker.say(approval.question) }
+        let isAllowed = await withCheckedContinuation { answering = $0 }
+        if turn == self.turn, isAllowed { state = .working }
+        return isAllowed
+    }
+
+    func answerApproval(_ isAllowed: Bool) {
+        approval = nil
+        answering?.resume(returning: isAllowed)
+        answering = nil
     }
 
     // MARK: 멈추기
@@ -151,6 +215,8 @@ final class Assistant {
         speaker.stop()
         sentences = SentenceSplitter()
         problem = nil
+        activity = nil
+        answerApproval(false)
         state = newState
         return turn
     }
@@ -158,6 +224,7 @@ final class Assistant {
     private func fail(_ message: String) {
         work = nil
         listener.cancel()
+        activity = nil
         problem = message
         state = .error
         // 오류 색을 잠시 보여 준 뒤 평소 모습으로 돌린다. 이유를 적은 글은 다음 질문까지 남는다.

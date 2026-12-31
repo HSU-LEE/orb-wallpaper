@@ -11,67 +11,68 @@ final class OrbScene {
     let root = Entity()
     var updates: EventSubscription?
 
+    /// 만드는 데 시간이 걸리는 재료들. 한 번 만들어 계속 쓴다.
+    struct Parts {
+        let backdrop: UnlitMaterial
+        let glow: UnlitMaterial
+        let dots: UnlitMaterial
+    }
+
+    private static var loading: Task<Parts, any Error>?
+
+    /// 앱을 켤 때 미리 불러 두면 커튼을 처음 열 때 기다리지 않는다.
+    static func parts() async throws -> Parts {
+        let task = loading ?? Task {
+            // 빛은 더하기 합성으로 그린다. 겹칠수록 밝아지고, 그리는 순서가 달라도 결과가 같다.
+            var additive = UnlitMaterial.Program.Descriptor()
+            additive.blendMode = .add
+            additive.applyPostProcessToneMap = false
+            var glow = UnlitMaterial(program: await UnlitMaterial.Program(descriptor: additive))
+            glow.writesDepth = false
+            var dots = glow
+            glow.color = .init(tint: .white, texture: .init(try await Textures.glow()))
+            dots.color = .init(tint: .white, texture: .init(try await Textures.dots(shades: ParticleCloud.shades)))
+            return Parts(backdrop: UnlitMaterial(texture: try await Textures.backdrop()), glow: glow, dots: dots)
+        }
+        loading = task
+        return try await task.value
+    }
+
     private let field = ParticleField(count: 6000)
     private var animator = OrbAnimator()
     private var time = 0.0
 
-    private var cloud: ParticleCloud?
-    private var glow = ModelEntity()
+    private let cloud: ParticleCloud
+    private let glow: ModelEntity
     private var satellites: [ModelEntity] = []
 
-    private var building: Task<Void, Never>?
-
-    /// 장면을 한 번만 만든다. 커튼을 다시 열면 만들어 둔 것을 그대로 쓴다.
-    func prepare() async {
-        let task = building ?? Task {
-            do { try await build() } catch { NSLog("오브 장면을 만들지 못했습니다: \(error)") }
-        }
-        building = task
-        await task.value
-    }
-
-    private func build() async throws {
+    init(parts: Parts) throws {
         let camera = PerspectiveCamera()
         camera.camera.fieldOfViewInDegrees = 40
         // 카메라를 조금 내리면 구체가 화면 위쪽으로 올라가 아래에 입력칸 자리가 생긴다.
         camera.position = [0, -0.3, 6]
         root.addChild(camera)
 
-        let backdrop = ModelEntity(
-            mesh: .generatePlane(width: 40, height: 20),
-            materials: [UnlitMaterial(texture: try await Textures.backdrop())]
-        )
+        let backdrop = ModelEntity(mesh: .generatePlane(width: 40, height: 20), materials: [parts.backdrop])
         backdrop.position.z = -6
         root.addChild(backdrop)
 
-        // 빛은 더하기 합성으로 그린다. 겹칠수록 밝아지고, 그리는 순서가 달라도 결과가 같다.
-        var additive = UnlitMaterial.Program.Descriptor()
-        additive.blendMode = .add
-        additive.applyPostProcessToneMap = false
-        var light = UnlitMaterial(program: await UnlitMaterial.Program(descriptor: additive))
-        light.writesDepth = false
-
-        light.color = .init(tint: .white, texture: .init(try await Textures.glow()))
-        glow = ModelEntity(mesh: .generatePlane(width: 6, height: 6), materials: [light])
+        glow = ModelEntity(mesh: .generatePlane(width: 6, height: 6), materials: [parts.glow])
         glow.position.z = -1.5
         root.addChild(glow)
 
         for _ in 0..<3 {
             let satellite = ModelEntity(mesh: .generateSphere(radius: 0.03), materials: [UnlitMaterial(color: .white)])
-            satellite.addChild(ModelEntity(mesh: .generatePlane(width: 0.6, height: 0.6), materials: [light]))
+            satellite.addChild(ModelEntity(mesh: .generatePlane(width: 0.6, height: 0.6), materials: [parts.glow]))
             root.addChild(satellite)
             satellites.append(satellite)
         }
 
-        light.color = .init(tint: .white, texture: .init(try await Textures.dots(shades: ParticleCloud.shades)))
-        let cloud = try ParticleCloud(count: field.count, material: light)
+        cloud = try ParticleCloud(count: field.count, material: parts.dots)
         root.addChild(cloud.entity)
-        self.cloud = cloud
-
         draw()
     }
 
-    /// `level`이 nil이면 가짜 목소리로 움직인다(미리 보기).
     func advance(by seconds: Float, state: OrbState, level: Float?) {
         time += Double(seconds)
         animator.state = state
@@ -82,7 +83,7 @@ final class OrbScene {
 
     private func draw() {
         let color = animator.look.color
-        cloud?.show(field.particles(for: animator), color: NSColor(color))
+        cloud.show(field.particles(for: animator), color: NSColor(color))
         glow.setTint(NSColor(color * 0.45))
         for (entity, satellite) in zip(satellites, animator.satellites(count: satellites.count)) {
             entity.position = satellite.position

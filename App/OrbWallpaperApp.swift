@@ -1,3 +1,4 @@
+import AssistantChat
 import OrbCore
 import SwiftUI
 
@@ -16,6 +17,7 @@ struct OrbWallpaperApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = OrbModel()
     let preferences = makePreferences()
+    let account = makeAccount()
     private(set) lazy var assistant = makeAssistant()
 
     private var hotKey: HotKey?
@@ -28,7 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }()
     private lazy var handle = CurtainHandle(assistant: assistant, curtain: curtain)
     private lazy var settingsWindow: NSWindow = {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(preferences: preferences)))
+        let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(preferences: preferences, account: account)))
         window.title = "오브 설정"
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
@@ -63,18 +65,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
         if Rehearsal.isOn { return Rehearsal.run(on: self) }
         #endif
-        // 처음 켰을 때 키를 넣을 곳과 개인정보 안내를 보여 준다.
-        if preferences.key == nil { openSettings() }
+        // 처음 켰을 때 AI를 고를 곳과 개인정보 안내를 보여 준다.
+        if !isReady { openSettings() }
     }
 
-    /// 커튼을 앱 창들 앞으로 내려 입력받는다. 이미 나와 있으면 돌려보낸다. 아직 키가 없으면 설정부터 연다.
+    /// 커튼을 앱 창들 앞으로 내려 입력받는다. 이미 나와 있으면 돌려보낸다. 아직 AI를 정하지 않았으면 설정부터 연다.
     func askOrSetUp() {
-        if preferences.key == nil { openSettings() } else { curtain.toggleSummon() }
+        if isReady { curtain.toggleSummon() } else { openSettings() }
     }
 
     /// 단축키를 누르고 있는 동안 말을 듣는다.
     private func listenOrSetUp() {
-        if preferences.key == nil { return openSettings() }
+        guard isReady else { return openSettings() }
         curtain.summon()
         assistant.startListening()
     }
@@ -92,6 +94,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         handle.place(on: screen)
     }
 
+    /// 고른 AI를 바로 쓸 수 있는지.
+    private var isReady: Bool {
+        switch preferences.provider {
+        case .claude: preferences.key != nil
+        case .chatGPT: account.email != nil
+        }
+    }
+
+    private func connect() throws(ChatError) -> Assistant.Connection {
+        switch preferences.provider {
+        case .claude:
+            guard let key = preferences.key else { throw .noKey }
+            let service = ClaudeService(model: preferences.model)
+            return .init(service: service, transport: ClaudeTransport(key: key, service: service), isMetered: true)
+        case .chatGPT:
+            guard account.email != nil else { throw .signedOut }
+            let known = account.models.map(\.id)
+            let wanted = preferences.chatGPTModel.isEmpty ? ChatGPTService.defaultModel : preferences.chatGPTModel
+            // 계정에서 못 쓰는 모델이면 쓸 수 있는 첫 모델로 한다.
+            let service = ChatGPTService(model: known.contains(wanted) ? wanted : known.first ?? wanted)
+            return .init(service: service, transport: ChatGPTTransport(account: account, service: service), isMetered: false)
+        }
+    }
+
+    private static func makeAccount() -> ChatGPTAccount {
+        #if DEBUG
+        if Rehearsal.isOn { return Rehearsal.account() }
+        #endif
+        return ChatGPTAccount()
+    }
+
     private static func makePreferences() -> Preferences {
         #if DEBUG
         if Rehearsal.isOn { return Rehearsal.preferences() }
@@ -101,9 +134,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func makeAssistant() -> Assistant {
         #if DEBUG
-        if let rehearsed = Rehearsal.assistant(preferences) { return rehearsed }
+        if let rehearsed = Rehearsal.assistant(preferences, connect: connect) { return rehearsed }
         #endif
-        return Assistant(preferences: preferences)
+        return Assistant(preferences: preferences, connect: connect)
     }
 }
 

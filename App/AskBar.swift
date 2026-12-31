@@ -41,11 +41,15 @@ struct AskBar: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(4)
                 .truncationMode(.head)
+        } else if let approval = assistant.approval {
+            approvalCard(approval)
         } else if let problem = assistant.problem {
             Text(problem)
                 .font(.title3)
                 .foregroundStyle(Color(red: 1, green: 0.75, blue: 0.45))
                 .multilineTextAlignment(.center)
+        } else if let activity = assistant.activity {
+            Label(activity, systemImage: "circle.dotted").font(.title3).foregroundStyle(glow)
         } else if !assistant.answer.isEmpty {
             // 짧으면 그대로, 길면 스크롤. 답이 오는 동안에는 방금 온 말이 보이게 아래에 붙인다.
             ViewThatFits(in: .vertical) {
@@ -57,8 +61,27 @@ struct AskBar: View {
         }
     }
 
+    private func approvalCard(_ approval: Approval) -> some View {
+        HStack(spacing: 20) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(approval.question).font(.headline).foregroundStyle(glow)
+                ForEach(approval.details, id: \.self) { Text($0).lineLimit(2) }
+            }
+            .foregroundStyle(.white)
+            Spacer(minLength: 0)
+            Button("안 할래요") { assistant.answerApproval(false) }
+            Button("추가") { assistant.answerApproval(true) }
+                .buttonStyle(.borderedProminent)
+                .tint(glow)
+        }
+        .padding(16)
+        .frame(maxWidth: 520)
+        .background(Color(red: 0.05, green: 0.06, blue: 0.12).opacity(0.9), in: .rect(cornerRadius: 16))
+        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(glow.opacity(0.5)) }
+    }
+
     private var answer: some View {
-        Text(assistant.answer)
+        Text(assistant.answer.trimmingCharacters(in: .whitespacesAndNewlines))
             .font(.title3)
             .lineSpacing(5)
             .foregroundStyle(.white.opacity(0.92))

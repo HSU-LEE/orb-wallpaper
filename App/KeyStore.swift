@@ -1,15 +1,16 @@
 import Foundation
 import Security
 
-/// API 키를 macOS 키체인에 보관한다. 키는 다른 어디에도 저장하지 않는다.
+/// 키와 로그인 정보를 macOS 키체인에 보관한다. 다른 어디에도 저장하지 않는다.
 struct KeyStore {
     var service = "dev.orb-wallpaper.OrbWallpaper"
+    var account = "anthropic-api-key"
 
     private var item: [CFString: Any] {
         [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,
-            kSecAttrAccount: "anthropic-api-key",
+            kSecAttrAccount: account,
         ]
     }
 

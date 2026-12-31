@@ -5,6 +5,19 @@ import Observation
 /// 사용자가 고른 설정과 이번 달 사용액. 키를 뺀 나머지는 UserDefaults에 저장한다.
 @MainActor @Observable
 final class Preferences {
+    enum Provider: String { case claude, chatGPT }
+
+    var provider: Provider {
+        didSet { defaults.set(provider.rawValue, forKey: "provider") }
+    }
+    /// 비어 있으면 앱이 고른다.
+    var chatGPTModel: String {
+        didSet { defaults.set(chatGPTModel, forKey: "chatGPTModel") }
+    }
+    /// ChatGPT 요금제에서 쓴다는 안내를 봤는지.
+    var hasSeenPlanNotice: Bool {
+        didSet { defaults.set(hasSeenPlanNotice, forKey: "hasSeenPlanNotice") }
+    }
     var model: ClaudeModel {
         didSet { defaults.set(model.rawValue, forKey: "model") }
     }
@@ -32,6 +45,9 @@ final class Preferences {
     init(defaults: UserDefaults = .standard, keyStore: KeyStore = KeyStore()) {
         self.defaults = defaults
         self.keyStore = keyStore
+        provider = defaults.string(forKey: "provider").flatMap(Provider.init) ?? .claude
+        chatGPTModel = defaults.string(forKey: "chatGPTModel") ?? ""
+        hasSeenPlanNotice = defaults.bool(forKey: "hasSeenPlanNotice")
         model = defaults.string(forKey: "model").flatMap(ClaudeModel.init) ?? .opus
         monthlyLimit = defaults.object(forKey: "monthlyLimit") as? Double ?? 5
         readsTypedAnswers = defaults.bool(forKey: "readsTypedAnswers")

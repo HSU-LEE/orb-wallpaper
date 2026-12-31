@@ -17,7 +17,18 @@ jobs:
       - run: swift test --package-path Packages/AssistantChat
       # 확인용 실행 방법(App/Rehearsal.swift)은 Debug 빌드에만 있다.
       - run: xcodebuild -project OrbWallpaper.xcodeproj -scheme OrbWallpaper -configuration Debug -derivedDataPath build -quiet build
-      - run: xcodebuild -project OrbWallpaper.xcodeproj -scheme OrbWallpaper -configuration Release -derivedDataPath build -quiet build
+      - name: Installer
+        run: |
+          xcodebuild -project OrbWallpaper.xcodeproj -scheme OrbWallpaper -configuration Release -destination generic/platform=macOS -derivedDataPath build -quiet build
+          mkdir dmg && cp -R build/Build/Products/Release/OrbWallpaper.app dmg/Orb.app && ln -s /Applications dmg/Applications
+          codesign --verify --deep --strict dmg/Orb.app && lipo -archs dmg/Orb.app/Contents/MacOS/OrbWallpaper
+          hdiutil create -volname Orb -srcfolder dmg -format UDZO -quiet Orb.dmg
+          hdiutil verify -quiet Orb.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: Orb.dmg
+          retention-days: 7
       - name: Screenshots
         run: |
           mkdir shots
@@ -52,11 +63,24 @@ jobs:
           }
           open ~/Desktop; sleep 2 # 앱 창이 바탕화면을 가린 상황
           hotkey true; sleep 2; screencapture -x shots/6-listening.png
-          hotkey false; sleep 5; screencapture -x shots/7-reading-aloud.png; sleep 12; screencapture -x shots/8-read.png
+          hotkey false; sleep 5; screencapture -x shots/7-reading-aloud.png
+          for i in $(seq 40); do grep -q '읽기 끝' shots/wait.log && break; sleep 1; done; screencapture -x shots/8-read.png
           keys 'key code 53'; sleep 2; screencapture -x shots/9-escaped.png; cpu closed-again
           kill $app_pid
           grep -E '첫 소리|읽기' shots/wait.log || echo "NO SPEECH"
           shot microphone 5 -OrbRehearse microphone
+          "$app" -OrbRehearse tools >shots/tools.log 2>&1 & app_pid=$!
+          sleep 8; screencapture -x shots/a1-approval.png
+          keys 'click button "안 할래요" of window 1 of process "OrbWallpaper"' || true
+          sleep 6; screencapture -x shots/a2-declined.png; kill $app_pid; grep 도구 shots/tools.log
+          "$app" -OrbRehearse signin >shots/signin.log 2>&1 & app_pid=$!
+          sleep 4; screencapture -x shots/b1-signing-in.png
+          url=$(grep -o 'https://auth[^ ]*' shots/signin.log)
+          curl -s -o /dev/null -w 'authorize: %{http_code} %{redirect_url}\n' "$url"
+          port=$(echo "$url" | sed -E 's/.*127.0.0.1%3A([0-9]+).*/\1/'); state=$(echo "$url" | sed -E 's/.*[?&]state=([^&]*).*/\1/')
+          curl -s -o /dev/null -w 'wrong state: %{http_code}\n' "http://127.0.0.1:$port/auth/callback?code=x&state=bad"
+          curl -s "http://127.0.0.1:$port/auth/callback?error=access_denied&state=$state" | grep -o '로그인[^<]*'
+          sleep 1; screencapture -x shots/b2-declined.png; kill $app_pid
           shot badkey 7 -OrbRehearse badkey
       - uses: actions/upload-artifact@v4
         if: always()

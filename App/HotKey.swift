@@ -6,7 +6,7 @@ import Carbon.HIToolbox
 @MainActor
 final class HotKey {
     /// 메뉴와 안내문에 보여 줄 이름.
-    static let title = "⌃⌥O"
+    nonisolated static let title = "⌃⌥O"
 
     struct Actions {
         var tap: () -> Void
