@@ -17,6 +17,8 @@ final class AskBarWindow: NSPanel {
     private static let resting = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
 
     private let focus: Focus
+    /// 사용자가 누르거나 단축키로 불렀을 때만 키 입력을 받는다. 앱이 켜지자마자 키보드를 가로채지 않게 한다.
+    private var isInvited = false
     /// 입력을 마치거나 다른 창으로 넘어갔을 때.
     var onLeave: () -> Void = {}
 
@@ -46,11 +48,13 @@ final class AskBarWindow: NSPanel {
 
     func raise() {
         level = .floating + 1
+        isInvited = true
         makeKeyAndOrderFront(nil)
     }
 
     func rest() {
         level = Self.resting
+        isInvited = false
         // 키 입력을 놓아 원래 쓰던 창으로 돌려준다.
         if isKeyWindow {
             orderOut(nil)
@@ -58,7 +62,15 @@ final class AskBarWindow: NSPanel {
         }
     }
 
-    override var canBecomeKey: Bool { true }
+    override var canBecomeKey: Bool { isInvited }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown && !isKeyWindow {
+            isInvited = true
+            makeKey()
+        }
+        super.sendEvent(event)
+    }
 
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 

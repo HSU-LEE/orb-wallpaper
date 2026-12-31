@@ -41,6 +41,7 @@ jobs:
           keys 'keystroke "why is the sky blue"'; sleep 1; screencapture -x shots/2-typing.png
           keys 'key code 36'; sleep 6; screencapture -x shots/3-answer.png
           keys 'key code 53'; sleep 1; screencapture -x shots/4-escaped.png
+          keys 'click at {460, 642}'; sleep 1; keys 'keystroke "clicked"'; sleep 1; screencapture -x shots/5-clicked.png
           kill $!
           shot badkey 7 -OrbRehearse badkey
       - uses: actions/upload-artifact@v4

@@ -83,12 +83,12 @@ struct AskBar: View {
             )
         }
         .shadow(color: glow.opacity(focus.isActive ? 0.45 : 0), radius: 14)
-        .opacity(focus.isActive || assistant.isBusy ? 1 : 0.65)
+        .opacity(focus.isActive || assistant.isBusy ? 1 : 0.8)
     }
 
     private var prompt: Text {
         Text(focus.isActive ? "무엇이든 물어보세요" : "눌러서 물어보기  \(HotKey.title)")
-            .foregroundStyle(.white.opacity(0.45))
+            .foregroundStyle(.white.opacity(0.55))
     }
 
     private var buttons: some View {
