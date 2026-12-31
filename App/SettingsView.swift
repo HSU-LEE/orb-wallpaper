@@ -14,8 +14,8 @@ struct SettingsView: View {
         Form {
             Section {
                 Picker("답하는 AI", selection: $preferences.provider) {
-                    Text("Claude (API 키)").tag(Preferences.Provider.claude)
                     Text("ChatGPT (구독 계정)").tag(Preferences.Provider.chatGPT)
+                    Text("Claude (API 키)").tag(Preferences.Provider.claude)
                 }
             }
 

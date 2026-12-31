@@ -60,6 +60,8 @@ public enum DeskTool: String, CaseIterable, Sendable {
 /// 도구에 들어온 값이 잘못됐을 때. 글은 AI가 읽고 고쳐 다시 부른다.
 public struct BadInput: Error, Equatable {
     public let message: String
+
+    public init(message: String) { self.message = message }
 }
 
 public struct TimeSpan: Equatable, Sendable {

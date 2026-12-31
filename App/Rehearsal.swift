@@ -26,7 +26,9 @@ enum Rehearsal {
     static func preferences() -> Preferences {
         _ = keyStore.delete()
         UserDefaults.standard.removePersistentDomain(forName: "orb-rehearsal")
-        return Preferences(defaults: UserDefaults(suiteName: "orb-rehearsal")!, keyStore: keyStore)
+        let preferences = Preferences(defaults: UserDefaults(suiteName: "orb-rehearsal")!, keyStore: keyStore)
+        preferences.provider = .claude
+        return preferences
     }
 
     static func account() -> ChatGPTAccount {

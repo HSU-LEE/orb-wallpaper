@@ -45,7 +45,7 @@ final class Preferences {
     init(defaults: UserDefaults = .standard, keyStore: KeyStore = KeyStore()) {
         self.defaults = defaults
         self.keyStore = keyStore
-        provider = defaults.string(forKey: "provider").flatMap(Provider.init) ?? .claude
+        provider = defaults.string(forKey: "provider").flatMap(Provider.init) ?? .chatGPT
         chatGPTModel = defaults.string(forKey: "chatGPTModel") ?? ""
         hasSeenPlanNotice = defaults.bool(forKey: "hasSeenPlanNotice")
         model = defaults.string(forKey: "model").flatMap(ClaudeModel.init) ?? .opus
