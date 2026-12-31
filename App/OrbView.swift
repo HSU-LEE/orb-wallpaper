@@ -11,25 +11,9 @@ struct OrbView: View {
     @State private var scene = OrbScene()
 
     var body: some View {
-        RealityView { content in
-            content.camera = .virtual
-            do {
-                try await scene.build()
-            } catch {
-                NSLog("오브 장면을 만들지 못했습니다: \(error)")
-                return
-            }
-            content.add(scene.root)
-            // 화면을 새로 그리기 직전마다 불린다.
-            scene.updates = content.subscribe(to: SceneEvents.Update.self) { event in
-                let seconds = Float(event.deltaTime)
-                assistant.fadeLevel(over: seconds)
-                if let preview = model.preview {
-                    scene.advance(by: seconds, state: preview, level: nil)
-                } else {
-                    scene.advance(by: seconds, state: assistant.state, level: assistant.level)
-                }
-            }
+        ZStack {
+            Color.black
+            if status.isShowing { orb }
         }
         .overlay(alignment: .bottom) {
             AskBar(assistant: assistant, isActive: status.isTyping, openSettings: openSettings)
@@ -41,5 +25,23 @@ struct OrbView: View {
             Rectangle().fill(assistant.state.color.opacity(0.6)).frame(height: 2)
         }
         .ignoresSafeArea()
+        .task { await scene.prepare() } // 처음 열 때 기다리지 않게 미리 만들어 둔다
+    }
+
+    private var orb: some View {
+        RealityView { content in
+            content.camera = .virtual
+            await scene.prepare()
+            content.add(scene.root)
+            // 화면을 새로 그리기 직전마다 불린다.
+            scene.updates = content.subscribe(to: SceneEvents.Update.self) { event in
+                let seconds = Float(event.deltaTime)
+                if let preview = model.preview {
+                    scene.advance(by: seconds, state: preview, level: nil)
+                } else {
+                    scene.advance(by: seconds, state: assistant.state, level: assistant.level(after: seconds))
+                }
+            }
+        }
     }
 }

@@ -50,7 +50,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: NSApplication.didChangeScreenParametersNotification, object: nil
         )
 
-        hotKey = HotKey { [weak self] in self?.askOrSetUp() }
+        // 돌려보낸 뒤에도 목소리만 계속 나오면 당황스럽다.
+        curtain.onDismiss = { [assistant] in assistant.stop() }
+
+        hotKey = HotKey(HotKey.Actions(
+            tap: { [weak self] in self?.askOrSetUp() },
+            holdBegan: { [weak self] in self?.listenOrSetUp() },
+            holdEnded: { [weak self] in self?.assistant.finishListening() }
+        ))
         if hotKey == nil { NSLog("단축키 \(HotKey.title)를 다른 앱이 쓰고 있어 등록하지 못했습니다.") }
 
         #if DEBUG
@@ -63,6 +70,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 커튼을 앱 창들 앞으로 내려 입력받는다. 이미 나와 있으면 돌려보낸다. 아직 키가 없으면 설정부터 연다.
     func askOrSetUp() {
         if preferences.key == nil { openSettings() } else { curtain.toggleSummon() }
+    }
+
+    /// 단축키를 누르고 있는 동안 말을 듣는다.
+    private func listenOrSetUp() {
+        if preferences.key == nil { return openSettings() }
+        curtain.summon()
+        assistant.startListening()
     }
 
     func openSettings() {
@@ -99,6 +113,7 @@ private struct OrbMenu: View {
 
     var body: some View {
         Button("물어보기 (\(HotKey.title))", action: app.askOrSetUp)
+        Text("누르고 있으면 말로 물어볼 수 있습니다")
         Button("설정...", action: app.openSettings)
         Divider()
         Picker("상태 미리 보기", selection: $model.preview) {

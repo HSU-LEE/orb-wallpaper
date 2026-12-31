@@ -12,6 +12,14 @@ final class Preferences {
     var monthlyLimit: Double {
         didSet { defaults.set(monthlyLimit, forKey: "monthlyLimit") }
     }
+    /// 글로 물었을 때도 답을 소리 내어 읽을지. 말로 물으면 늘 읽는다.
+    var readsTypedAnswers: Bool {
+        didSet { defaults.set(readsTypedAnswers, forKey: "readsTypedAnswers") }
+    }
+    /// 말할 언어. 비어 있으면 Mac의 언어를 따른다.
+    var speechLanguage: String {
+        didSet { defaults.set(speechLanguage, forKey: "speechLanguage") }
+    }
     private(set) var spending: Spending {
         didSet { defaults.set(try? JSONEncoder().encode(spending), forKey: "spending") }
     }
@@ -26,8 +34,14 @@ final class Preferences {
         self.keyStore = keyStore
         model = defaults.string(forKey: "model").flatMap(ClaudeModel.init) ?? .opus
         monthlyLimit = defaults.object(forKey: "monthlyLimit") as? Double ?? 5
+        readsTypedAnswers = defaults.bool(forKey: "readsTypedAnswers")
+        speechLanguage = defaults.string(forKey: "speechLanguage") ?? ""
         spending = defaults.data(forKey: "spending").flatMap { try? JSONDecoder().decode(Spending.self, from: $0) } ?? Spending()
         key = keyStore.load()
+    }
+
+    var spokenLanguage: Locale {
+        Locale(identifier: speechLanguage.isEmpty ? Locale.preferredLanguages.first ?? "ko-KR" : speechLanguage)
     }
 
     var spentThisMonth: Double { spending.dollars(at: .now) }

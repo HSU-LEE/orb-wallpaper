@@ -31,6 +31,7 @@ jobs:
             kill $!
           }
           touch ~/Desktop/icon-check.txt
+          osascript -e 'tell application "System Events" to set picture of every desktop to "/System/Library/Desktop Pictures/Solid Colors/Teal.png"' || true
           shot settings 5 -OrbRehearse settings
           grep -E 'paste|keychain' shots/settings.log
           keys() { osascript -e "tell application \"System Events\" to $1"; }
@@ -46,10 +47,16 @@ jobs:
           keys 'keystroke "why is the sky blue"'; sleep 0.5; screencapture -x shots/3-open.png
           keys 'key code 36'; sleep 6; screencapture -x shots/4-answer.png
           mouse '[[1,100,600],[6,100,450],[6,100,300],[6,100,150],[2,100,150]]'; sleep 2; screencapture -x shots/5-pushed-up.png
+          hotkey() { # true 누르기, false 놓기
+            osascript -l JavaScript -e "ObjC.import('CoreGraphics'); const e = \$.CGEventCreateKeyboardEvent(null, 31, $1); \$.CGEventSetFlags(e, 0x40000 | 0x80000); \$.CGEventPost(0, e)"
+          }
           open ~/Desktop; sleep 2 # 앱 창이 바탕화면을 가린 상황
-          keys 'key code 31 using {control down, option down}'; sleep 2; screencapture -x shots/6-summoned.png
-          keys 'key code 53'; sleep 2; screencapture -x shots/7-escaped.png; cpu closed-again
+          hotkey true; sleep 2; screencapture -x shots/6-listening.png
+          hotkey false; sleep 5; screencapture -x shots/7-reading-aloud.png; sleep 12; screencapture -x shots/8-read.png
+          keys 'key code 53'; sleep 2; screencapture -x shots/9-escaped.png; cpu closed-again
           kill $app_pid
+          grep -E '첫 소리|읽기' shots/wait.log || echo "NO SPEECH"
+          shot microphone 5 -OrbRehearse microphone
           shot badkey 7 -OrbRehearse badkey
       - uses: actions/upload-artifact@v4
         if: always()

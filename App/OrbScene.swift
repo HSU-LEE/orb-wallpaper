@@ -19,7 +19,18 @@ final class OrbScene {
     private var glow = ModelEntity()
     private var satellites: [ModelEntity] = []
 
-    func build() async throws {
+    private var building: Task<Void, Never>?
+
+    /// 장면을 한 번만 만든다. 커튼을 다시 열면 만들어 둔 것을 그대로 쓴다.
+    func prepare() async {
+        let task = building ?? Task {
+            do { try await build() } catch { NSLog("오브 장면을 만들지 못했습니다: \(error)") }
+        }
+        building = task
+        await task.value
+    }
+
+    private func build() async throws {
         let camera = PerspectiveCamera()
         camera.camera.fieldOfViewInDegrees = 40
         // 카메라를 조금 내리면 구체가 화면 위쪽으로 올라가 아래에 입력칸 자리가 생긴다.

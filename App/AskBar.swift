@@ -34,7 +34,14 @@ struct AskBar: View {
     }
 
     @ViewBuilder private var caption: some View {
-        if let problem = assistant.problem {
+        if assistant.state == .listening {
+            Text(assistant.heard.isEmpty ? "듣고 있어요" : assistant.heard)
+                .font(.title3)
+                .foregroundStyle(assistant.heard.isEmpty ? glow.opacity(0.8) : .white)
+                .multilineTextAlignment(.center)
+                .lineLimit(4)
+                .truncationMode(.head)
+        } else if let problem = assistant.problem {
             Text(problem)
                 .font(.title3)
                 .foregroundStyle(Color(red: 1, green: 0.75, blue: 0.45))
@@ -97,12 +104,17 @@ struct AskBar: View {
 
     private var buttons: some View {
         HStack(spacing: 10) {
-            if assistant.isBusy {
+            if assistant.state == .listening {
+                Button("다 말했어요", systemImage: "arrow.up.circle.fill", action: assistant.finishListening)
+            } else if assistant.isBusy {
                 Button("멈추기", systemImage: "stop.fill", action: assistant.stop)
             } else if !text.isEmpty {
                 Button("보내기", systemImage: "arrow.up.circle.fill", action: send)
-            } else if !assistant.question.isEmpty {
-                Button("새 대화", systemImage: "plus.bubble", action: assistant.startOver)
+            } else {
+                if !assistant.question.isEmpty {
+                    Button("새 대화", systemImage: "plus.bubble", action: assistant.startOver)
+                }
+                Button("말하기", systemImage: "mic.fill", action: assistant.startListening)
             }
             Button("설정", systemImage: "gearshape", action: openSettings)
         }
@@ -113,8 +125,7 @@ struct AskBar: View {
     }
 
     private func send() {
-        // 답변 중이면 쓰던 글을 지우지 않는다.
-        guard !assistant.isBusy else { return }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         assistant.ask(text)
         text = ""
     }

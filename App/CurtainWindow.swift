@@ -13,6 +13,8 @@ final class CurtainWindow: NSPanel {
     @MainActor @Observable
     final class Status {
         fileprivate(set) var isTyping = false
+        /// 커튼이 조금이라도 내려와 있는지. 창을 치워도 3D는 계속 그려지므로 이때만 화면에 붙여 둔다.
+        fileprivate(set) var isShowing = false
         /// 답변과 입력칸이 놓이는 자리. 왼쪽 아래가 원점이다.
         fileprivate(set) var askArea = CGRect.zero
     }
@@ -23,6 +25,8 @@ final class CurtainWindow: NSPanel {
     let status: Status
     /// 다 열렸거나 다 닫혔을 때.
     var onSettle: (_ isOpen: Bool) -> Void = { _ in }
+    /// 사용자가 일부러 돌려보냈을 때. 다른 앱으로 넘어간 것과는 다르다.
+    var onDismiss: () -> Void = {}
 
     private let clip = NSView()
     private let scene: NSView
@@ -69,11 +73,19 @@ final class CurtainWindow: NSPanel {
 
     /// 다른 앱 창들 앞으로 나와 입력을 받는다. 이미 입력받는 중이면 돌아간다.
     func toggleSummon() {
-        if isKeyWindow && isOpen { return leave() }
-        wasOpenBeforeSummon = isOpen
+        if isKeyWindow && isOpen { dismiss() } else { summon() }
+    }
+
+    func summon() {
+        if !isSummoned { wasOpenBeforeSummon = isOpen }
         isSummoned = true
         level = .floating
         settle(open: true)
+    }
+
+    private func dismiss() {
+        onDismiss()
+        leave()
     }
 
     /// 단축키로 나왔으면 나오기 전으로, 마우스로 열었으면 닫는다.
@@ -87,7 +99,8 @@ final class CurtainWindow: NSPanel {
     func beginPull() {
         animation?.invalidate()
         pull = Pull(shown: shown, height: frame.height, y: NSEvent.mouseLocation.y, time: ProcessInfo.processInfo.systemUptime)
-        if shown == 0 { orderFrontRegardless() }
+        status.isShowing = true
+        orderFrontRegardless()
     }
 
     func continuePull() {
@@ -98,12 +111,20 @@ final class CurtainWindow: NSPanel {
     func endPull() {
         guard let pull else { return }
         self.pull = nil
-        settle(open: pull.endsOpen(at: ProcessInfo.processInfo.systemUptime))
+        let opens = pull.endsOpen(at: ProcessInfo.processInfo.systemUptime)
+        if isOpen && !opens { onDismiss() }
+        settle(open: opens)
     }
 
     private func settle(open: Bool) {
         isOpen = open
-        if open { makeKeyAndOrderFront(nil) } else { isSummoned = false; level = Self.desktop }
+        if open {
+            status.isShowing = true
+            makeKeyAndOrderFront(nil)
+        } else { 
+            isSummoned = false
+            level = Self.desktop
+        }
         animation?.invalidate()
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return finish() }
         animation = contentView?.displayLink(target: self, selector: #selector(animate))
@@ -122,7 +143,10 @@ final class CurtainWindow: NSPanel {
         animation?.invalidate()
         animation = nil
         show(isOpen ? frame.height : 0)
-        if !isOpen { orderOut(nil) }
+        if !isOpen {
+            orderOut(nil)
+            status.isShowing = false
+        }
         onSettle(isOpen)
     }
 
@@ -151,7 +175,7 @@ final class CurtainWindow: NSPanel {
     }
 
     /// Esc
-    override func cancelOperation(_ sender: Any?) { leave() }
+    override func cancelOperation(_ sender: Any?) { dismiss() }
 
     override func sendEvent(_ event: NSEvent) {
         switch event.type {

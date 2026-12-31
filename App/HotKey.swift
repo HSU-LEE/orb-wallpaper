@@ -1,26 +1,37 @@
 import Carbon.HIToolbox
 
-/// 다른 앱을 쓰는 중에도 듣는 단축키 ⌃⌥O.
+/// 다른 앱을 쓰는 중에도 듣는 단축키 ⌃⌥O. 짧게 누른 것과 누르고 있는 것을 구별한다.
 ///
 /// 오래된 Carbon 함수를 쓰는 이유는, 키 입력 전체를 엿보는 방식과 달리 손쉬운 사용 권한이 필요 없기 때문이다.
 @MainActor
 final class HotKey {
-    /// 메뉴에 보여 줄 이름.
+    /// 메뉴와 안내문에 보여 줄 이름.
     static let title = "⌃⌥O"
 
-    private let action: () -> Void
+    struct Actions {
+        var tap: () -> Void
+        var holdBegan: () -> Void
+        var holdEnded: () -> Void
+    }
+
+    private let actions: Actions
+    private var waiting: Task<Void, Never>?
+    private var isHolding = false
 
     /// 다른 앱이 이미 쓰는 단축키라서 등록하지 못하면 nil.
-    init?(action: @escaping () -> Void) {
-        self.action = action
+    init?(_ actions: Actions) {
+        self.actions = actions
 
-        var pressed = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let kinds = [kEventHotKeyPressed, kEventHotKeyReleased].map {
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32($0))
+        }
         // 앱이 꺼질 때까지 살아 있는 객체라서 등록을 해제하지 않는다.
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, context in
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
             let hotKey = Unmanaged<HotKey>.fromOpaque(context!).takeUnretainedValue()
-            MainActor.assumeIsolated { hotKey.action() }
+            let isPressed = GetEventKind(event) == UInt32(kEventHotKeyPressed)
+            MainActor.assumeIsolated { isPressed ? hotKey.pressed() : hotKey.released() }
             return noErr
-        }, 1, &pressed, Unmanaged.passUnretained(self).toOpaque(), nil)
+        }, kinds.count, kinds, Unmanaged.passUnretained(self).toOpaque(), nil)
 
         var reference: EventHotKeyRef?
         let id = EventHotKeyID(signature: 0x4F52_4221, id: 1) // "ORB!"
@@ -28,5 +39,21 @@ final class HotKey {
             UInt32(kVK_ANSI_O), UInt32(controlKey | optionKey), id, GetApplicationEventTarget(), 0, &reference
         )
         if status != noErr { return nil }
+    }
+
+    private func pressed() {
+        waiting = Task {
+            // 짧게 누른 것인지 잠깐 두고 본다. 길면 말의 첫머리를 놓치고, 짧으면 글로 물으려다 마이크가 켜진다.
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            isHolding = true
+            actions.holdBegan()
+        }
+    }
+
+    private func released() {
+        waiting?.cancel()
+        if isHolding { actions.holdEnded() } else { actions.tap() }
+        isHolding = false
     }
 }

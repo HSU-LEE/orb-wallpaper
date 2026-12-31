@@ -126,3 +126,12 @@ private func pull(shown: Double, from: Double, to: Double, seconds: Double) -> (
     #expect(pull(shown: 0, from: 990, to: 890, seconds: 0.1).opens)
     #expect(!pull(shown: 1000, from: 100, to: 200, seconds: 0.1).opens)
 }
+
+@Test func louderSoundGivesHigherLevel() {
+    func level(_ amplitude: Float) -> Float {
+        (0..<480).map { sin(Float($0) * 0.1) * amplitude }.withUnsafeBufferPointer(Loudness.level(of:))
+    }
+    #expect(level(0) == 0)
+    #expect(level(0.02) > 0.2 && level(0.02) < level(0.1))
+    #expect(level(1) == 1)
+}
